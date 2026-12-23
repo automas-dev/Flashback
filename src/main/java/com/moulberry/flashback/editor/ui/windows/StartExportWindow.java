@@ -8,6 +8,8 @@ import com.moulberry.flashback.combo_options.ExportProjection;
 import com.moulberry.flashback.combo_options.Sizing;
 import com.moulberry.flashback.combo_options.VideoCodec;
 import com.moulberry.flashback.combo_options.VideoContainer;
+import com.moulberry.flashback.configuration.ExportPreset;
+import com.moulberry.flashback.configuration.ExportPresets;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
 import com.moulberry.flashback.editor.ui.ReplayUI;
 import com.moulberry.flashback.exporting.ExportJobQueue;
@@ -52,6 +54,9 @@ public class StartExportWindow {
     private static final ImString bitrate = ImGuiHelper.createResizableImString("20m");
     private static final ImString jobName = ImGuiHelper.createResizableImString("");
     private static final ImString pngSequenceFormat = ImGuiHelper.createResizableImString("%04d");
+    private static final ImString presetName = ImGuiHelper.createResizableImString("");
+    private static @Nullable String selectedPreset = null;
+    private static boolean defaultPresetSelected = false;
 
     private static String installedIncompatibleModsString = null;
     private static final List<String> potentialIncompatibleMods = List.of(
@@ -139,6 +144,9 @@ public class StartExportWindow {
             }
 
             FlashbackConfigV1 config = Flashback.getConfig();
+
+            ImGuiHelper.separatorWithText(I18n.get("flashback.export_presets"));
+            renderPresets(config);
 
             ImGuiHelper.separatorWithText(I18n.get("flashback.capture_options"));
 
@@ -287,6 +295,15 @@ public class StartExportWindow {
                 }
                 if (isFullscreen) ImGui.endDisabled();
                 ImGui.sameLine();
+                boolean canSavePreset = !isReservedPresetName(ImGuiHelper.getString(jobName));
+                if (!canSavePreset) ImGui.beginDisabled();
+                if (ImGui.button(I18n.get("flashback.save_as_preset")) && canSavePreset) {
+                    if (savePreset(ImGuiHelper.getString(jobName), config)) {
+                        ImGui.closeCurrentPopup();
+                    }
+                }
+                if (!canSavePreset) ImGui.endDisabled();
+                ImGui.sameLine();
                 if (ImGui.button(I18n.get("gui.back")) || ReplayUI.consumeCancel()) {
                     ImGui.closeCurrentPopup();
                 }
@@ -295,6 +312,135 @@ public class StartExportWindow {
 
             ImGuiHelper.endPopupModalCloseable();
         }
+    }
+
+    private static void renderPresets(FlashbackConfigV1 config) {
+        if (config.exportPresets == null) {
+            config.exportPresets = new ExportPresets();
+        }
+        ExportPresets presets = config.exportPresets;
+        if (!presets.contains(selectedPreset)) {
+            selectedPreset = null;
+        }
+
+        String defaultLabel = I18n.get("flashback.export_preset_default");
+        String preview;
+        if (defaultPresetSelected) {
+            preview = defaultLabel;
+        } else {
+            preview = selectedPreset == null ? I18n.get("flashback.export_preset_none") : selectedPreset;
+        }
+        ImGui.setNextItemWidth(ReplayUI.scaleUi(150));
+        if (ImGui.beginCombo(I18n.get("flashback.export_preset"), preview)) {
+            if (ImGui.selectable(defaultLabel + "##BuiltInDefault", defaultPresetSelected)) {
+                loadDefaultPreset(config);
+            }
+            if (defaultPresetSelected) ImGui.setItemDefaultFocus();
+            ImGuiHelper.tooltip(I18n.get("flashback.export_preset_default_tooltip"));
+
+            String[] names = presets.names();
+            for (int i = 0; i < names.length; i++) {
+                ImGui.pushID(i);
+                boolean selected = names[i].equals(selectedPreset);
+                if (ImGui.selectable(names[i], selected)) {
+                    loadPreset(names[i], config);
+                }
+                if (selected) ImGui.setItemDefaultFocus();
+                ImGui.popID();
+            }
+            ImGui.endCombo();
+        }
+
+        ImGui.sameLine();
+        if (ImGui.button(I18n.get("flashback.save_preset"))) {
+            presetName.set(selectedPreset == null ? "" : selectedPreset);
+            ImGui.openPopup("SavePresetName");
+        }
+
+        ImGui.sameLine();
+        if (selectedPreset == null) ImGui.beginDisabled();
+        if (ImGui.button(I18n.get("flashback.delete")) && selectedPreset != null) {
+            presets.delete(selectedPreset);
+            selectedPreset = null;
+            config.delayedSaveToDefaultFolder();
+        }
+        if (selectedPreset == null) ImGui.endDisabled();
+
+        if (ImGuiHelper.beginPopup("SavePresetName")) {
+            ImGui.setNextItemWidth(ReplayUI.scaleUi(150));
+            ImGui.inputText(I18n.get("flashback.export_preset_name"), presetName);
+
+            String name = ImGuiHelper.getString(presetName);
+            boolean reserved = isReservedPresetName(name);
+            if (reserved) {
+                ImGui.textColored(0xFF808080, I18n.get("flashback.export_preset_reserved"));
+            } else if (presets.contains(name)) {
+                ImGui.textColored(0xFF808080, I18n.get("flashback.export_preset_overwrite"));
+            }
+
+            boolean canSave = !name.isBlank() && !reserved;
+            if (!canSave) ImGui.beginDisabled();
+            if ((ImGui.button(I18n.get("flashback.save_preset")) || ReplayUI.consumeConfirm()) && canSave && savePreset(name, config)) {
+                ImGui.closeCurrentPopup();
+            }
+            if (!canSave) ImGui.endDisabled();
+            ImGui.sameLine();
+            if (ImGui.button(I18n.get("gui.back")) || ReplayUI.consumeCancel()) {
+                ImGui.closeCurrentPopup();
+            }
+            ImGui.endPopup();
+        }
+    }
+
+    private static boolean isReservedPresetName(String name) {
+        return ExportPresets.isReservedName(name)
+            || name.trim().equalsIgnoreCase(I18n.get("flashback.export_preset_default"));
+    }
+
+    private static void loadDefaultPreset(FlashbackConfigV1 config) {
+        ExportPreset.applyDefaults(config.internalExport, config.forceDefaultExportSettings);
+        ExportPreset defaults = new ExportPreset();
+        bitrate.set(defaults.bitrate);
+        pngSequenceFormat.set(defaults.pngSequenceFormat);
+        selectedPreset = null;
+        defaultPresetSelected = true;
+        config.delayedSaveToDefaultFolder();
+    }
+
+    private static boolean savePreset(String name, FlashbackConfigV1 config) {
+        if (isReservedPresetName(name)) {
+            return false;
+        }
+        if (config.exportPresets == null) {
+            config.exportPresets = new ExportPresets();
+        }
+        ExportPreset preset = ExportPreset.capture(config.internalExport,
+            ImGuiHelper.getString(bitrate), ImGuiHelper.getString(pngSequenceFormat));
+        String savedName = config.exportPresets.save(name, preset);
+        if (savedName == null) {
+            return false;
+        }
+        selectedPreset = savedName;
+        defaultPresetSelected = false;
+        config.delayedSaveToDefaultFolder();
+        return true;
+    }
+
+    private static void loadPreset(String name, FlashbackConfigV1 config) {
+        ExportPreset preset = config.exportPresets.get(name);
+        if (preset == null) {
+            return;
+        }
+        preset.applyTo(config.internalExport);
+        if (preset.bitrate != null) {
+            bitrate.set(preset.bitrate);
+        }
+        if (preset.pngSequenceFormat != null) {
+            pngSequenceFormat.set(preset.pngSequenceFormat);
+        }
+        selectedPreset = name;
+        defaultPresetSelected = false;
+        config.delayedSaveToDefaultFolder();
     }
 
     private static void renderVideoOptions(EditorState editorState, FlashbackConfigV1 config) {
