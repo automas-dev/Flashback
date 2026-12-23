@@ -44,6 +44,7 @@ Versions are set in `gradle.properties` and `build.gradle`.
 | DevAuth | Dev environment only: log in with a real Minecraft account in `runClient` |
 | JUnit 5, fabric-loader-junit | Tests |
 | JaCoCo | Test coverage |
+| Spotless, Checkstyle | Formatting and linting |
 
 ### Common tasks
 
@@ -57,6 +58,8 @@ Run `make` with no arguments to list every target.
 | `make test` | Run the test suite |
 | `make test-one T='*SomeTest*'` | Run only tests matching a filter |
 | `make coverage` | Run tests, write a coverage report and check coverage minimums |
+| `make lint` | Check formatting (Spotless) and lint rules (Checkstyle) |
+| `make format` | Fix formatting problems |
 | `make run-client` | Launch Minecraft with the mod in a dev environment |
 | `make clean` | Remove build outputs |
 
