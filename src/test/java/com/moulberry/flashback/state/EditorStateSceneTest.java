@@ -9,7 +9,9 @@ import com.moulberry.flashback.keyframe.types.FOVKeyframeType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,6 +85,37 @@ class EditorStateSceneTest {
 
         assertEquals(0, state.copyWithScene(7).getSceneIndex());
         assertEquals(0, state.copyWithScene(-1).getSceneIndex());
+    }
+
+    /**
+     * Save As and Duplicate save the open state and load it back under a new replay ID, so the per-scene export
+     * ranges set from the export dialog must survive that
+     */
+    @Test
+    void exportRangesPerSceneSurviveSaveAndLoad(@TempDir Path dir) {
+        EditorState state = twoScenes();
+        state.setExportTicks(1, 30, 60, 1000);
+        state.setExportTicks(0, 5, 15, 1000);
+
+        Path path = dir.resolve("state.json");
+        state.save(path);
+        EditorState loaded = EditorState.load(path);
+
+        assertEquals(List.of("Scene 1", "Scene 2"), loaded.getSceneNames());
+        assertEquals(0, loaded.getSceneIndex());
+        assertEquals(new EditorState.StartAndEnd(5, 15), loaded.getExportStartAndEnd(0));
+        assertEquals(new EditorState.StartAndEnd(30, 60), loaded.getExportStartAndEnd(1));
+    }
+
+    /** Exporting another scene works on a copy, so it must not change which scene the saved state has open */
+    @Test
+    void copyWithSceneDoesNotChangeSavedScene(@TempDir Path dir) {
+        EditorState state = twoScenes();
+        state.copyWithScene(1);
+
+        Path path = dir.resolve("state.json");
+        state.save(path);
+        assertEquals(0, EditorState.load(path).getSceneIndex());
     }
 
 }
