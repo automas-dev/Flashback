@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!DOCTYPE suppressions PUBLIC "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN" "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 <!--
-    Violations which existed before linting was added, kept to avoid conflicts when merging from upstream.
-    Don't add new files here. Remove a file's line after cleaning it up.
+    Violations in code from before linting was added and in code merged from upstream, kept to avoid merge conflicts.
+    Only add files that come from upstream, fix our own code instead. Remove a file's line after cleaning it up.
 -->
 <suppressions>
     <suppress files="/com/moulberry/flashback/CachedChunkPacket\.java$" checks="UnusedImports"/>

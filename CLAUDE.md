@@ -20,10 +20,10 @@ Requires a full JDK 25 (not a JRE).
 
 ## Tests
 
-JUnit 5 with `fabric-loader-junit`, in `src/test/java`. Tests that touch game content must call `SharedConstants.tryDetectVersion()` and `Bootstrap.bootStrap()` first.
+JUnit 5 with `fabric-loader-junit`, in `src/test/java`. Tests that touch game content must be annotated with `@ExtendWith(MinecraftBootstrap.class)`.
 
 Line coverage minimums are set per class in `coverageMinimums` in `build.gradle`; add a class there when you add tests for it.
 
 ## Linting
 
-Spotless handles whitespace, Checkstyle (`config/checkstyle/checkstyle.xml`) handles unused imports and likely mistakes. `config/checkstyle/suppressions.xml` lists violations in older code; don't add files to it, fix the new code instead. Don't mass-reformat existing code, it makes merging from upstream harder.
+Spotless handles whitespace, Checkstyle (`config/checkstyle/checkstyle.xml`) handles unused imports and likely mistakes. `config/checkstyle/suppressions.xml` lists violations in older code and code merged from upstream. Only add files that come from upstream; fix violations in our own code instead. Don't mass-reformat existing code, it makes merging from upstream harder.
