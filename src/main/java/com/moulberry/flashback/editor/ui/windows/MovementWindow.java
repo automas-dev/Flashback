@@ -18,7 +18,7 @@ public class MovementWindow {
     public static void render(ImBoolean open, boolean newlyOpened) {
         if (newlyOpened) {
             ImGuiViewport viewport = ImGui.getMainViewport();
-            ImGui.setNextWindowPos(viewport.getCenterX(), viewport.getCenterY(), ImGuiCond.Appearing, 0.5f, 0.5f);
+            ImGui.setNextWindowPos(viewport.getCenterX(), viewport.getCenterY(), ImGuiCond.FirstUseEver, 0.5f, 0.5f);
         }
 
         ImGui.setNextWindowSizeConstraints(250, 50, 5000, 5000);

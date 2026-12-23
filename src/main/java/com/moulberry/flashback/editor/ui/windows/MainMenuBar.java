@@ -129,19 +129,15 @@ public class MainMenuBar {
             PreferencesWindow.open();
         }
 
-        ImGui.separator();
-
-        if (ImGui.menuItem(I18n.get("flashback.player_list") + "##PlayerList")) {
-            WindowType.PLAYER_LIST.toggle();
-        }
-        if (ImGui.menuItem(I18n.get("flashback.movement") + "##Movement")) {
-            WindowType.MOVEMENT.toggle();
-        }
-        if (ImGui.menuItem(I18n.get("flashback.render_filter") + "##RenderFilter")) {
-            WindowType.RENDER_FILTER.toggle();
-        }
-        if (ImGui.menuItem(I18n.get("flashback.keybinds") + "##Keybinds")) {
-            WindowType.KEYBINDS.toggle();
+        if (ImGui.beginMenu(I18n.get("flashback.menu.view") + "##View")) {
+            for (WindowType windowType : WindowType.values()) {
+                // Shows a check mark while the window is open, clicking toggles it
+                String translationKey = windowType.getTranslationKey();
+                if (ImGui.menuItem(I18n.get(translationKey) + "##" + translationKey, windowType.isOpen())) {
+                    windowType.toggle();
+                }
+            }
+            ImGui.endMenu();
         }
 
         ImGui.separator();

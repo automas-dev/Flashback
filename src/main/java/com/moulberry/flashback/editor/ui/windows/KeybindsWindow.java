@@ -37,8 +37,8 @@ public class KeybindsWindow {
     public static void render(ImBoolean open, boolean newlyOpened) {
         ImGuiViewport viewport = ImGui.getMainViewport();
         if (newlyOpened) {
-            ImGui.setNextWindowPos(viewport.getCenterX(), viewport.getCenterY(), ImGuiCond.Appearing, 0.5f, 0.5f);
-            ImGui.setNextWindowSize(viewport.getSizeX()/4f, viewport.getSizeY()/2f, ImGuiCond.Appearing);
+            ImGui.setNextWindowPos(viewport.getCenterX(), viewport.getCenterY(), ImGuiCond.FirstUseEver, 0.5f, 0.5f);
+            ImGui.setNextWindowSize(viewport.getSizeX()/4f, viewport.getSizeY()/2f, ImGuiCond.FirstUseEver);
         }
 
         final float warningSymbolWidth = ImGuiHelper.calcTextWidth("\u26A0");

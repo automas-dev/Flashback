@@ -3,6 +3,7 @@ package com.moulberry.flashback.editor.ui.windows;
 import com.moulberry.flashback.Flashback;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
 import com.moulberry.flashback.editor.ui.WindowOpenState;
+import imgui.moulberry90.ImGui;
 import imgui.moulberry90.type.ImBoolean;
 
 import java.util.Set;
@@ -40,6 +41,14 @@ public enum WindowType {
         }
     }
 
+    public String getTranslationKey() {
+        return "flashback." + this.windowId;
+    }
+
+    public boolean isOpen() {
+        return Flashback.getConfig().internal.openedWindows.contains(this.windowId);
+    }
+
     public void toggle() {
         var config = Flashback.getConfig();
         var openedWindows = config.internal.openedWindows;
@@ -59,6 +68,11 @@ public enum WindowType {
         for (WindowType windowType : values()) {
             if (openWindows.contains(windowType.windowId)) {
                 boolean justOpened = windowType.openState == WindowOpenState.CLOSED;
+
+                if (justOpened) {
+                    // Brings the tab to the front when the window is docked behind another one
+                    ImGui.setNextWindowFocus();
+                }
 
                 windowType.open.set(true);
                 windowType.renderMethod.render(windowType.open, justOpened);

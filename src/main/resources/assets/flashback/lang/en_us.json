@@ -220,6 +220,7 @@
   "flashback.menu.file.export_video": "Export Video",
   "flashback.menu.file.export_queue": "Export Queue (%d)",
   "flashback.menu.file.save_copy_as": "Save Copy As...",
+  "flashback.menu.view": "View",
   "flashback.open_recent_replay": "Open Recent",
   "flashback.exit_replay": "Exit Replay",
   "flashback.preferences": "Preferences",

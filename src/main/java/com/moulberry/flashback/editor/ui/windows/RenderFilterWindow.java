@@ -41,7 +41,7 @@ public class RenderFilterWindow {
         ImGuiViewport viewport = ImGui.getMainViewport();
 
         if (newlyOpened) {
-            ImGui.setNextWindowPos(viewport.getCenterX(), viewport.getCenterY(), ImGuiCond.Appearing, 0.5f, 0.5f);
+            ImGui.setNextWindowPos(viewport.getCenterX(), viewport.getCenterY(), ImGuiCond.FirstUseEver, 0.5f, 0.5f);
         }
 
         ImGui.setNextWindowSizeConstraints(250, 50, 5000, viewport.getSizeY()/2);
