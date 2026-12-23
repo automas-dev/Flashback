@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public interface MinecraftExt {
 
-    record StartReplayServerInfo(UUID playbackUUID, FileSystem playbackFileSystem, FlashbackMeta metadata) {}
+    record StartReplayServerInfo(UUID playbackUUID, FileSystem playbackFileSystem, FlashbackMeta metadata, Path replayPath) {}
 
     void flashback$applyKeyframes();
     void flashback$startReplayServer(LevelStorageSource.LevelStorageAccess levelStorageAccess, PackRepository packRepository, WorldStem stem, Optional<GameRules> gameRules, StartReplayServerInfo info);
