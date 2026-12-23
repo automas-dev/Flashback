@@ -130,10 +130,13 @@ public class MainMenuBar {
         }
 
         if (ImGui.beginMenu(I18n.get("flashback.menu.view") + "##View")) {
-            renderWindowToggle(WindowType.PLAYER_LIST, "flashback.player_list", "PlayerList");
-            renderWindowToggle(WindowType.MOVEMENT, "flashback.movement", "Movement");
-            renderWindowToggle(WindowType.RENDER_FILTER, "flashback.render_filter", "RenderFilter");
-            renderWindowToggle(WindowType.KEYBINDS, "flashback.keybinds", "Keybinds");
+            for (WindowType windowType : WindowType.values()) {
+                // Shows a check mark while the window is open, clicking toggles it
+                String translationKey = windowType.getTranslationKey();
+                if (ImGui.menuItem(I18n.get(translationKey) + "##" + translationKey, windowType.isOpen())) {
+                    windowType.toggle();
+                }
+            }
             ImGui.endMenu();
         }
 
@@ -141,13 +144,6 @@ public class MainMenuBar {
 
         if (ImGui.menuItem(I18n.get("flashback.hide_replay_ui") + "##HideReplayUI")) {
             Minecraft.getInstance().gui.hud.toggle();
-        }
-    }
-
-    private static void renderWindowToggle(WindowType windowType, String translationKey, String id) {
-        // Shows a check mark while the window is open, clicking toggles it
-        if (ImGui.menuItem(I18n.get(translationKey) + "##" + id, windowType.isOpen())) {
-            windowType.toggle();
         }
     }
 

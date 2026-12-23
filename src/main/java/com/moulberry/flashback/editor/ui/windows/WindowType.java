@@ -41,6 +41,10 @@ public enum WindowType {
         }
     }
 
+    public String getTranslationKey() {
+        return "flashback." + this.windowId;
+    }
+
     public boolean isOpen() {
         return Flashback.getConfig().internal.openedWindows.contains(this.windowId);
     }
