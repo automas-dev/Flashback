@@ -282,4 +282,3 @@ public class ReplaySelectionList extends ObjectSelectionList<ReplaySelectionEntr
     }
 
 }
-

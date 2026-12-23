@@ -169,4 +169,3 @@ public class ReplaySummary implements Comparable<ReplaySummary> {
     }
 
 }
-
