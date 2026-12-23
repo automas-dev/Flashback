@@ -581,15 +581,14 @@ public class ReplayUI {
             }
         }
 
-        // ImGui.newFrame() can clear the active item (e.g. a drag) on Escape, so check before it
+        // If an item is active (e.g. a text box or a drag), ImGui uses Escape to deactivate it, so that
+        // press shouldn't also cancel/close the dialog. Check before newFrame(), which can already clear it
         boolean wasAnyItemActive = ImGui.isAnyItemActive();
 
         imguiWindower.newFrame();
         ImGui.newFrame();
 
         confirmPressed = ImGui.isKeyPressed(ImGuiKey.Enter);
-        // If an item is active (e.g. a text box is being edited), ImGui uses this Escape press to
-        // unfocus that item, so it should not also cancel/close the surrounding dialog
         cancelPressed = ImGui.isKeyPressed(ImGuiKey.Escape, false) && !wasAnyItemActive;
 
         hasAnyPopupOpen = ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopup);
