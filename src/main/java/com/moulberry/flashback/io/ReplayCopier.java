@@ -3,16 +3,21 @@ package com.moulberry.flashback.io;
 import com.google.gson.JsonObject;
 import com.moulberry.flashback.FlashbackGson;
 import com.moulberry.flashback.record.FlashbackMeta;
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
+import org.apache.commons.compress.archivers.zip.ZipFile;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.DoubleConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,6 +29,8 @@ public final class ReplayCopier {
 
     public static final String EXTENSION = ".zip";
 
+    private static final String METADATA = "metadata.json";
+    private static final String TEMP_PREFIX = ".flashback-copy-";
     private static final Pattern COPY_NUMBER = Pattern.compile("^(.*) \\((\\d+)\\)$");
 
     private ReplayCopier() {
@@ -31,9 +38,9 @@ public final class ReplayCopier {
 
     /**
      * @param sourceIdentifier the replay identifier of the replay that was copied
-     * @param copyMetadata the metadata written to the copy
+     * @param copyIdentifier the replay identifier given to the copy
      */
-    public record CopyResult(UUID sourceIdentifier, FlashbackMeta copyMetadata) {
+    public record CopyResult(UUID sourceIdentifier, UUID copyIdentifier) {
     }
 
     /**
@@ -95,18 +102,18 @@ public final class ReplayCopier {
     public static String validateFilename(Path folder, String fileName) {
         String trimmed = fileName.trim();
         if (trimmed.isEmpty() || trimmed.equals(EXTENSION)) {
-            return "flashback.duplicate_replay.error.empty";
+            return "flashback.copy_replay.error.empty";
         }
         if (trimmed.contains("/") || trimmed.contains("\\") || trimmed.equals(".") || trimmed.equals("..")) {
-            return "flashback.duplicate_replay.error.invalid";
+            return "flashback.copy_replay.error.invalid";
         }
         try {
             if (Files.exists(folder.resolve(withExtension(trimmed)))) {
-                return "flashback.duplicate_replay.error.exists";
+                return "flashback.copy_replay.error.exists";
             }
         } catch (RuntimeException e) {
             // Characters that aren't allowed by the OS
-            return "flashback.duplicate_replay.error.invalid";
+            return "flashback.copy_replay.error.invalid";
         }
         return null;
     }
@@ -123,68 +130,83 @@ public final class ReplayCopier {
     }
 
     /**
-     * Copies a replay file and gives the copy a new replay identifier.
+     * Copies a replay file in one pass and gives the copy a new replay identifier. Entries other than
+     * {@code metadata.json} are copied without decompressing them.
      *
      * @param source the replay to copy
-     * @param target where to write the copy
+     * @param target where to write the copy, which must not exist yet
      * @param newName the replay name to give the copy, or null to keep the name of the source
-     * @param replaceExisting whether to overwrite an existing file at the target
+     * @param progress called with the fraction copied so far, from 0 to 1, on the copying thread
      */
-    public static CopyResult copy(Path source, Path target, @Nullable String newName, boolean replaceExisting) throws IOException {
+    public static CopyResult copy(Path source, Path target, @Nullable String newName, DoubleConsumer progress) throws IOException {
         source = source.toAbsolutePath();
         target = target.toAbsolutePath();
 
         if (Files.exists(target)) {
-            if (Files.isSameFile(source, target)) {
-                throw new IOException("Cannot copy a replay onto itself: " + target);
-            }
-            if (!replaceExisting) {
-                throw new IOException("File already exists: " + target);
-            }
+            throw new FileAlreadyExistsException(target.toString());
         }
 
         Path folder = target.getParent();
         Files.createDirectories(folder);
 
-        // Write to a temporary file first, so a failed copy doesn't leave a broken replay behind
-        Path temp = Files.createTempFile(folder, ".flashback-copy-", EXTENSION + ".tmp");
+        // Write to a temporary file first, so a failed copy doesn't leave a broken replay behind.
+        // Not Files.createTempFile, which makes the file readable only by its owner on POSIX systems
+        Path temp = folder.resolve(TEMP_PREFIX + UUID.randomUUID() + EXTENSION + ".tmp");
         try {
-            Files.copy(source, temp, StandardCopyOption.REPLACE_EXISTING);
+            CopyResult result;
 
-            UUID sourceIdentifier;
-            FlashbackMeta metadata;
-
-            try (FileSystem fileSystem = FileSystems.newFileSystem(temp)) {
-                Path metadataPath = fileSystem.getPath("/metadata.json");
-                if (!Files.exists(metadataPath)) {
+            try (ZipFile zipFile = ZipFile.builder().setPath(source).get();
+                 ZipArchiveOutputStream out = new ZipArchiveOutputStream(temp)) {
+                ZipArchiveEntry metadataEntry = zipFile.getEntry(METADATA);
+                if (metadataEntry == null) {
                     throw new IOException("Replay has no metadata: " + source);
                 }
 
-                JsonObject metadataJson = FlashbackGson.PRETTY.fromJson(Files.readString(metadataPath), JsonObject.class);
-                metadata = metadataJson == null ? null : FlashbackMeta.fromJson(metadataJson);
+                JsonObject metadataJson;
+                try (InputStream in = zipFile.getInputStream(metadataEntry)) {
+                    metadataJson = FlashbackGson.PRETTY.fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+                }
+                FlashbackMeta metadata = metadataJson == null ? null : FlashbackMeta.fromJson(metadataJson);
                 if (metadata == null) {
                     throw new IOException("Unable to read replay metadata: " + source);
                 }
 
-                sourceIdentifier = metadata.replayIdentifier;
-                metadata.replayIdentifier = UUID.randomUUID();
-                if (newName != null) {
-                    metadata.name = newName;
-                }
+                UUID copyIdentifier = UUID.randomUUID();
+                result = new CopyResult(metadata.replayIdentifier, copyIdentifier);
 
                 // Only change the identifier and name, so fields this version doesn't know about are kept
-                metadataJson.addProperty("uuid", metadata.replayIdentifier.toString());
-                metadataJson.addProperty("name", metadata.name);
-                Files.writeString(metadataPath, FlashbackGson.PRETTY.toJson(metadataJson));
+                metadataJson.addProperty("uuid", copyIdentifier.toString());
+                if (newName != null) {
+                    metadataJson.addProperty("name", newName);
+                }
+                byte[] newMetadata = FlashbackGson.PRETTY.toJson(metadataJson).getBytes(StandardCharsets.UTF_8);
+
+                long totalBytes = 0;
+                for (ZipArchiveEntry entry : Collections.list(zipFile.getEntriesInPhysicalOrder())) {
+                    totalBytes += Math.max(0, entry.getCompressedSize());
+                }
+
+                long copiedBytes = 0;
+                for (ZipArchiveEntry entry : Collections.list(zipFile.getEntriesInPhysicalOrder())) {
+                    if (entry.getName().equals(METADATA)) {
+                        out.putArchiveEntry(new ZipArchiveEntry(METADATA));
+                        out.write(newMetadata);
+                        out.closeArchiveEntry();
+                    } else {
+                        try (InputStream in = zipFile.getRawInputStream(entry)) {
+                            out.addRawArchiveEntry(entry, in);
+                        }
+                    }
+
+                    copiedBytes += Math.max(0, entry.getCompressedSize());
+                    if (totalBytes > 0) {
+                        progress.accept((double) copiedBytes / totalBytes);
+                    }
+                }
             }
 
-            if (replaceExisting) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                Files.move(temp, target);
-            }
-
-            return new CopyResult(sourceIdentifier, metadata);
+            Files.move(temp, target);
+            return result;
         } finally {
             Files.deleteIfExists(temp);
         }
