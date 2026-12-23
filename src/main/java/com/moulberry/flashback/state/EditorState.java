@@ -221,11 +221,11 @@ public class EditorState {
         }
     }
 
-    private EditorScene getSceneOrCurrent(int sceneIndex) {
+    private EditorScene getSceneOrCurrent(int sceneIndex, long stamp) {
         if (sceneIndex >= 0 && sceneIndex < this.scenes.size()) {
             return this.scenes.get(sceneIndex);
         }
-        return this.scenes.get(this.sceneIndex);
+        return this.getCurrentScene(stamp);
     }
 
     public EditorState copyWithoutKeyframes() {
@@ -445,7 +445,7 @@ public class EditorState {
     public void setExportTicks(int sceneIndex, int start, int end, int totalTicks) {
         long stamp = this.sceneLock.writeLock();
         try {
-            this.getSceneOrCurrent(sceneIndex).setExportTicks(start, end, totalTicks);
+            this.getSceneOrCurrent(sceneIndex, stamp).setExportTicks(start, end, totalTicks);
             this.markDirty();
         } finally {
             this.sceneLock.unlock(stamp);
@@ -464,7 +464,7 @@ public class EditorState {
 
         long stamp = this.sceneLock.readLock();
         try {
-            EditorScene scene = this.getSceneOrCurrent(sceneIndex);
+            EditorScene scene = this.getSceneOrCurrent(sceneIndex, stamp);
             if (scene != null && (scene.exportStartTicks >= 0 || scene.exportEndTicks >= 0)) {
                 if (scene.exportStartTicks >= 0) {
                     start = scene.exportStartTicks;
@@ -490,16 +490,12 @@ public class EditorState {
     }
 
     public StartAndEnd getFirstAndLastTicksInTracks() {
-        return this.getFirstAndLastTicksInTracks(this.sceneIndex);
-    }
-
-    public StartAndEnd getFirstAndLastTicksInTracks(int sceneIndex) {
         int start = -1;
         int end = -1;
 
         long stamp = this.sceneLock.readLock();
         try {
-            for (KeyframeTrack keyframeTrack : this.getSceneOrCurrent(sceneIndex).keyframeTracks) {
+            for (KeyframeTrack keyframeTrack : this.getCurrentScene(stamp).keyframeTracks) {
                 if (!keyframeTrack.enabled || keyframeTrack.keyframesByTick.isEmpty()) {
                     continue;
                 }

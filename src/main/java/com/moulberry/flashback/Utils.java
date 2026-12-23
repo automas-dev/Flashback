@@ -217,10 +217,6 @@ public class Utils {
     }
 
     public static int exportSequenceCount = 1;
-    public static String resolveFilenameTemplate(String template) {
-        return resolveFilenameTemplate(template, null);
-    }
-
     /**
      * @param sceneName the name to use for %scene%, or null to use the current scene
      */

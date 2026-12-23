@@ -48,29 +48,9 @@ class EditorStateSceneTest {
         return track;
     }
 
-    private static String currentSceneName(EditorState state) {
-        long stamp = state.acquireRead();
-        try {
-            return state.getCurrentScene(stamp).name;
-        } finally {
-            state.release(stamp);
-        }
-    }
-
     @Test
     void sceneNamesAreInOrder() {
         assertEquals(List.of("Scene 1", "Scene 2"), twoScenes().getSceneNames());
-    }
-
-    @Test
-    void firstAndLastTicksUseTheGivenScene() {
-        EditorState state = twoScenes();
-        assertEquals(new EditorState.StartAndEnd(10, 20), state.getFirstAndLastTicksInTracks());
-        assertEquals(new EditorState.StartAndEnd(10, 20), state.getFirstAndLastTicksInTracks(0));
-        assertEquals(new EditorState.StartAndEnd(100, 150), state.getFirstAndLastTicksInTracks(1));
-        // Out of range falls back to the current scene
-        assertEquals(new EditorState.StartAndEnd(10, 20), state.getFirstAndLastTicksInTracks(5));
-        assertEquals(new EditorState.StartAndEnd(10, 20), state.getFirstAndLastTicksInTracks(-1));
     }
 
     @Test
@@ -94,12 +74,12 @@ class EditorStateSceneTest {
 
         EditorState copy = state.copyWithScene(1);
         assertEquals(1, copy.getSceneIndex());
-        assertEquals("Scene 2", currentSceneName(copy));
+        assertEquals("Scene 2", copy.getSceneNames().get(copy.getSceneIndex()));
         assertEquals(new EditorState.StartAndEnd(100, 150), copy.getFirstAndLastTicksInTracks());
 
         // The original still edits the first scene
         assertEquals(0, state.getSceneIndex());
-        assertEquals("Scene 1", currentSceneName(state));
+        assertEquals("Scene 1", state.getSceneNames().get(state.getSceneIndex()));
 
         assertEquals(0, state.copyWithScene(7).getSceneIndex());
         assertEquals(0, state.copyWithScene(-1).getSceneIndex());

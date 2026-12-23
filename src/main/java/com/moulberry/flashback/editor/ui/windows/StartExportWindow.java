@@ -441,22 +441,28 @@ public class StartExportWindow {
             numBitrate = stringToBitrate(ImGuiHelper.getString(bitrate));
         }
 
+        // The file dialog is async and the export dialog stays interactive, so capture the selection now
+        int sceneIndex = exportSceneIndex;
+        int startTick = startEndTick[0];
+        int endTick = startEndTick[1];
+
         String defaultName = getDefaultFilename(name, config.internalExport.container.extension(), config,
             getExportSceneName(EditorStateManager.getCurrent()));
 
         Function<String, ExportSettings> callback = pathStr -> {
             if (pathStr != null) {
-                EditorState editorState = EditorStateManager.getCurrent();
-                if (editorState == null) {
+                EditorState liveEditorState = EditorStateManager.getCurrent();
+                if (liveEditorState == null) {
                     return null;
                 }
+                EditorState editorState = liveEditorState.copyWithScene(sceneIndex);
 
                 int start, end;
-                if (startEndTick[0] >= 0 && startEndTick[1] >= 0) {
-                    start = Math.max(0, startEndTick[0]);
-                    end = Math.max(start, startEndTick[1]);
+                if (startTick >= 0 && endTick >= 0) {
+                    start = Math.max(0, startTick);
+                    end = Math.max(start, endTick);
                 } else {
-                    var firstAndLastInTracks = editorState.getFirstAndLastTicksInTracks(exportSceneIndex);
+                    var firstAndLastInTracks = editorState.getFirstAndLastTicksInTracks();
                     start = firstAndLastInTracks.start();
                     end = firstAndLastInTracks.end();
 
@@ -501,7 +507,7 @@ public class StartExportWindow {
 
                 Path path = Path.of(pathStr);
                 config.internalExport.defaultExportPath = path.getParent().toString();
-                return new ExportSettings(name, editorState.copyWithScene(exportSceneIndex),
+                return new ExportSettings(name, editorState,
                     player.position(), player.getYRot(), player.getXRot(),
                     config.internalExport.resolution[0], config.internalExport.resolution[1], start, end,
                     config.internalExport.projection, config.internalExport.orthographicZoom[0],
