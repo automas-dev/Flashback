@@ -170,17 +170,27 @@ jacocoTestReport {
 def coverageMinimums = [
     "0.70": [
         "com.moulberry.flashback.FreezeSlowdownFormula",
+        "com.moulberry.flashback.FlashbackGson",
         "com.moulberry.flashback.Interpolation",
         "com.moulberry.flashback.Utils",
         "com.moulberry.flashback.io.ReplayWriter",
+        "com.moulberry.flashback.keyframe.KeyframeRegistry*",
         "com.moulberry.flashback.keyframe.change.KeyframeChange",
         "com.moulberry.flashback.keyframe.change.KeyframeChangeFov",
+        "com.moulberry.flashback.keyframe.impl.*.TypeAdapter",
         "com.moulberry.flashback.keyframe.interpolation.SidedInterpolationType",
         "com.moulberry.flashback.serialization.*",
         "com.moulberry.flashback.spline.*",
+        "com.moulberry.flashback.state.EditorSceneHistoryAction.*Keyframe*",
+        "com.moulberry.flashback.state.EditorSceneHistoryAction.*Track*",
     ],
     // handleSnapshot needs a real ReplayServer
     "0.60": ["com.moulberry.flashback.io.ReplayReader"],
+    // Only deserialize is used, Gson serializes with the adapters of the subclasses
+    "0.25": [
+        "com.moulberry.flashback.keyframe.Keyframe.TypeAdapter",
+        "com.moulberry.flashback.state.EditorSceneHistoryAction.TypeAdapter",
+    ],
 ]
 
 jacocoTestCoverageVerification {
