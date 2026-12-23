@@ -173,6 +173,7 @@ def coverageMinimums = [
         "com.moulberry.flashback.exporting.ExportJobQueue",
         "com.moulberry.flashback.Interpolation",
         "com.moulberry.flashback.Utils",
+        "com.moulberry.flashback.io.ReplayCopier",
         "com.moulberry.flashback.io.ReplayWriter",
         "com.moulberry.flashback.keyframe.KeyframeRegistry*",
         "com.moulberry.flashback.keyframe.change.KeyframeChange",
@@ -186,6 +187,10 @@ def coverageMinimums = [
     ],
     // handleSnapshot needs a real ReplayServer
     "0.60": ["com.moulberry.flashback.io.ReplayReader"],
+    // Applying keyframes and the audio camera need a running game
+    "0.35": ["com.moulberry.flashback.state.EditorState"],
+    // Only the scene selection is tested, the rest draws the ImGui dialog
+    "0.05": ["com.moulberry.flashback.editor.ui.windows.StartExportWindow"],
     // Only deserialize is used, Gson serializes with the adapters of the subclasses
     "0.25": [
         "com.moulberry.flashback.keyframe.Keyframe.TypeAdapter",

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.moulberry.flashback.Flashback;
 import com.moulberry.flashback.RegistryMetaHelper;
+import com.moulberry.flashback.screen.DuplicateReplayScreen;
 import com.moulberry.flashback.screen.EditReplayScreen;
 import com.moulberry.flashback.screen.ReplaySummary;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
@@ -333,6 +334,11 @@ public abstract class ReplaySelectionEntry extends ObjectSelectionList.Entry<Rep
             }
 
             this.replaySelectionList.reloadReplayList();
+        }
+
+        public void duplicateReplay() {
+            Minecraft.getInstance().gui.setScreen(new DuplicateReplayScreen(Minecraft.getInstance().gui.screen(), this.summary,
+                this.replaySelectionList::reloadReplayList));
         }
 
         public void editReplay() {

@@ -23,6 +23,7 @@ public class SelectReplayScreen extends Screen {
     public final Path path;
     private Button selectButton;
     private Button editButton;
+    private Button duplicateButton;
     private Button deleteButton;
     protected EditBox searchBox;
     private ReplaySelectionList list;
@@ -78,11 +79,13 @@ public class SelectReplayScreen extends Screen {
                                        .bounds(this.width / 2 + 1, this.height - 52, 150, 20).build());
 
         this.editButton = this.addRenderableWidget(Button.builder(Component.translatable("selectWorld.edit"), this::tryEditReplay)
-                .bounds(this.width / 2 - 151, this.height - 28, 98, 20).build());
+                .bounds(this.width / 2 - 151, this.height - 28, 72, 20).build());
+        this.duplicateButton = this.addRenderableWidget(Button.builder(Component.translatable("flashback.select_replay.duplicate"), this::tryDuplicateReplay)
+                .bounds(this.width / 2 - 75, this.height - 28, 72, 20).build());
         this.deleteButton = this.addRenderableWidget(Button.builder(Component.translatable("selectWorld.delete"), this::tryDeleteReplay)
-                                                           .bounds(this.width / 2 - 49, this.height - 28, 98, 20).build());
+                                                           .bounds(this.width / 2 + 1, this.height - 28, 72, 20).build());
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> this.minecraft.gui.setScreen(this.lastScreen))
-                                                           .bounds(this.width / 2 + 53, this.height - 28, 98, 20).build());
+                                                           .bounds(this.width / 2 + 77, this.height - 28, 74, 20).build());
 
         this.updateButtonStatus(null);
     }
@@ -112,10 +115,12 @@ public class SelectReplayScreen extends Screen {
         if (replaySummary == null) {
             this.selectButton.active = false;
             this.editButton.active = false;
+            this.duplicateButton.active = false;
             this.deleteButton.active = false;
         } else {
             this.selectButton.active = replaySummary.canOpen();
             this.editButton.active = true;
+            this.duplicateButton.active = true;
             this.deleteButton.active = true;
         }
     }
@@ -138,6 +143,13 @@ public class SelectReplayScreen extends Screen {
         ReplaySelectionEntry.ReplayListEntry entry = this.list.getReplayListEntry();
         if (entry != null) {
             entry.editReplay();
+        }
+    }
+
+    private void tryDuplicateReplay(Button button) {
+        ReplaySelectionEntry.ReplayListEntry entry = this.list.getReplayListEntry();
+        if (entry != null) {
+            entry.duplicateReplay();
         }
     }
 

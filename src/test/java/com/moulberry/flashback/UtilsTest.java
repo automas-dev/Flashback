@@ -8,6 +8,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.LocalDateTime;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -15,6 +17,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MinecraftBootstrap.class)
 class UtilsTest {
+
+    @Test
+    void fillFilenameTemplateReplacesEveryVariable() {
+        LocalDateTime dateTime = LocalDateTime.of(2026, 12, 23, 9, 5, 7, 123_000_000);
+        assertEquals("2026-12-23 09:05:07 MyReplay Intro 3",
+            Utils.fillFilenameTemplate("%date% %time% %replay% %scene% %seq%", dateTime, "MyReplay", "Intro", 3));
+    }
+
+    @Test
+    void fillFilenameTemplateUsesGivenSceneEverywhere() {
+        LocalDateTime dateTime = LocalDateTime.of(2026, 1, 1, 0, 0);
+        assertEquals("Outro-Outro", Utils.fillFilenameTemplate("%scene%-%scene%", dateTime, "r", "Outro", 1));
+        assertEquals("plain", Utils.fillFilenameTemplate("plain", dateTime, "r", "Outro", 1));
+    }
 
     @ParameterizedTest
     @CsvSource({

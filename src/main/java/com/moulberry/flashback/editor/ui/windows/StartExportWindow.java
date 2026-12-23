@@ -46,7 +46,8 @@ public class StartExportWindow {
     private static final int[] lastFramebufferSize = new int[]{0, 0};
     private static AspectRatio lastCustomAspectRatio = null;
 
-    private static final int[] startEndTick = new int[]{-1, -1};
+    static final int[] startEndTick = new int[]{-1, -1};
+    static int exportSceneIndex = -1;
 
     private static VideoContainer[] supportedContainers = null;
     private static VideoContainer[] supportedContainersWithTransparency = null;
@@ -149,6 +150,10 @@ public class StartExportWindow {
 
             ImGuiHelper.separatorWithText(I18n.get("flashback.capture_options"));
 
+            if (editorState != null) {
+                renderSceneSelector(editorState);
+            }
+
             ImGuiHelper.inputInt(I18n.get("flashback.resolution"), config.internalExport.resolution);
 
             if (config.internalExport.resolution[0] < 16) config.internalExport.resolution[0] = 16;
@@ -160,7 +165,7 @@ public class StartExportWindow {
                 if (ImGuiHelper.inputInt(I18n.get("flashback.start_end_tick"), startEndTick)) {
                     ReplayServer replayServer = Flashback.getReplayServer();
                     if (editorState != null && replayServer != null) {
-                        editorState.setExportTicks(startEndTick[0], startEndTick[1], replayServer.getTotalReplayTicks());
+                        editorState.setExportTicks(exportSceneIndex, startEndTick[0], startEndTick[1], replayServer.getTotalReplayTicks());
                     }
                 }
             }
@@ -451,6 +456,42 @@ public class StartExportWindow {
         config.delayedSaveToDefaultFolder();
     }
 
+    private static void renderSceneSelector(EditorState editorState) {
+        List<String> sceneNames = editorState.getSceneNames();
+        if (exportSceneIndex < 0 || exportSceneIndex >= sceneNames.size()) {
+            selectExportScene(editorState, editorState.getSceneIndex());
+        }
+
+        // Nothing to choose between
+        if (sceneNames.size() <= 1) {
+            return;
+        }
+
+        int[] selected = new int[]{exportSceneIndex};
+        if (ImGuiHelper.combo(I18n.get("flashback.export_scene"), selected, sceneNames.toArray(new String[0]))) {
+            selectExportScene(editorState, selected[0]);
+        }
+    }
+
+    static void selectExportScene(EditorState editorState, int sceneIndex) {
+        exportSceneIndex = sceneIndex;
+        var startAndEnd = editorState.getExportStartAndEnd(sceneIndex);
+        startEndTick[0] = startAndEnd.start();
+        startEndTick[1] = startAndEnd.end();
+    }
+
+    @Nullable
+    static String getExportSceneName(@Nullable EditorState editorState) {
+        if (editorState == null) {
+            return null;
+        }
+        List<String> sceneNames = editorState.getSceneNames();
+        if (exportSceneIndex >= 0 && exportSceneIndex < sceneNames.size()) {
+            return sceneNames.get(exportSceneIndex);
+        }
+        return null;
+    }
+
     private static void renderVideoOptions(EditorState editorState, FlashbackConfigV1 config) {
         if (editorState != null && !editorState.replayVisuals.renderSky) {
             if (ImGui.checkbox(I18n.get("flashback.transparent_sky"), config.internalExport.transparentBackground)) {
@@ -554,19 +595,26 @@ public class StartExportWindow {
             numBitrate = stringToBitrate(ImGuiHelper.getString(bitrate));
         }
 
-        String defaultName = getDefaultFilename(name, config.internalExport.container.extension(), config);
+        // The file dialog is async and the export dialog stays interactive, so capture the selection now
+        int sceneIndex = exportSceneIndex;
+        int startTick = startEndTick[0];
+        int endTick = startEndTick[1];
+
+        String defaultName = getDefaultFilename(name, config.internalExport.container.extension(), config,
+            getExportSceneName(EditorStateManager.getCurrent()));
 
         Function<String, ExportSettings> callback = pathStr -> {
             if (pathStr != null) {
-                EditorState editorState = EditorStateManager.getCurrent();
-                if (editorState == null) {
+                EditorState liveEditorState = EditorStateManager.getCurrent();
+                if (liveEditorState == null) {
                     return null;
                 }
+                EditorState editorState = liveEditorState.copyWithScene(sceneIndex);
 
                 int start, end;
-                if (startEndTick[0] >= 0 && startEndTick[1] >= 0) {
-                    start = Math.max(0, startEndTick[0]);
-                    end = Math.max(start, startEndTick[1]);
+                if (startTick >= 0 && endTick >= 0) {
+                    start = Math.max(0, startTick);
+                    end = Math.max(start, endTick);
                 } else {
                     var firstAndLastInTracks = editorState.getFirstAndLastTicksInTracks();
                     start = firstAndLastInTracks.start();
@@ -613,7 +661,7 @@ public class StartExportWindow {
 
                 Path path = Path.of(pathStr);
                 config.internalExport.defaultExportPath = path.getParent().toString();
-                return new ExportSettings(name, editorState.copy(),
+                return new ExportSettings(name, editorState,
                     player.position(), player.getYRot(), player.getXRot(),
                     config.internalExport.resolution[0], config.internalExport.resolution[1], start, end,
                     config.internalExport.projection, config.internalExport.orthographicZoom[0],
@@ -660,6 +708,13 @@ public class StartExportWindow {
     }
 
     public static @NotNull String getDefaultFilename(@Nullable String name, String extension, FlashbackConfigV1 config) {
+        return getDefaultFilename(name, extension, config, null);
+    }
+
+    /**
+     * @param sceneName the name to use for %scene%, or null to use the current scene
+     */
+    public static @NotNull String getDefaultFilename(@Nullable String name, String extension, FlashbackConfigV1 config, @Nullable String sceneName) {
         Path defaultPath = FabricLoader.getInstance().getGameDir();
 
         try {
@@ -677,13 +732,13 @@ public class StartExportWindow {
             } catch (Exception ignored) {}
         }
         if (defaultName == null) {
-            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename);
+            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename, sceneName);
             try {
                 defaultName = FileUtil.findAvailableName(defaultPath, desiredName, "." + extension);
             } catch (Exception ignored) {}
         }
         if (defaultName == null) {
-            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename);
+            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename, sceneName);
             defaultName = desiredName + "." + extension;
         }
         return defaultName;
@@ -735,14 +790,14 @@ public class StartExportWindow {
 
         EditorState editorState = EditorStateManager.getCurrent();
         if (editorState == null) {
+            exportSceneIndex = -1;
             startEndTick[0] = -1;
             startEndTick[1] = -1;
             return;
         }
 
-        var startAndEnd = editorState.getExportStartAndEnd();
-        startEndTick[0] = startAndEnd.start();
-        startEndTick[1] = startAndEnd.end();
+        // Default to the scene being edited
+        selectExportScene(editorState, editorState.getSceneIndex());
     }
 
 }
