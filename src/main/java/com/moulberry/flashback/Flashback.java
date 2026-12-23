@@ -1322,6 +1322,17 @@ public class Flashback implements ModInitializer, ClientModInitializer {
         return gameRules;
     }
 
+    public static void addRecentReplay(Path path) {
+        String pathStr = path.toString();
+        FlashbackConfigV1 config = Flashback.getConfig();
+        config.internal.recentReplays.remove(pathStr);
+        config.internal.recentReplays.add(0, pathStr);
+        if (config.internal.recentReplays.size() > 32) {
+            config.internal.recentReplays.remove(config.internal.recentReplays.size() - 1);
+        }
+        config.delayedSaveToDefaultFolder();
+    }
+
     public static void openReplayWorld(Path path) {
         // Disconnect
         Minecraft minecraft = Minecraft.getInstance();
@@ -1334,15 +1345,7 @@ public class Flashback implements ModInitializer, ClientModInitializer {
         ReplayUI.shownRegistryErrorWarning = false;
         ReplayUI.shownPlayerSpawnErrorWarning = false;
 
-        // Add as recent
-        String pathStr = path.toString();
-        FlashbackConfigV1 config = Flashback.getConfig();
-        config.internal.recentReplays.remove(pathStr);
-        config.internal.recentReplays.add(0, pathStr);
-        if (config.internal.recentReplays.size() > 32) {
-            config.internal.recentReplays.remove(config.internal.recentReplays.size() - 1);
-        }
-        config.delayedSaveToDefaultFolder();
+        addRecentReplay(path);
 
         // Actually load
         FileSystem playbackFileSystem = null;
@@ -1368,6 +1371,7 @@ public class Flashback implements ModInitializer, ClientModInitializer {
                 }
 
                 // Mark that editor state was used by this path so it doesn't get automatically cleaned up
+                EditorStateManager.reset();
                 var editorState = EditorStateManager.get(metadata.replayIdentifier);
                 editorState.usedByPaths.add(path.toString());
             } catch (Exception e) {
@@ -1411,7 +1415,7 @@ public class Flashback implements ModInitializer, ClientModInitializer {
                 ), complete.dimensionsRegistryAccess());
             }, WorldStem::new, Util.backgroundExecutor(), executor)).get();
 
-            ((MinecraftExt)Minecraft.getInstance()).flashback$startReplayServer(access, packRepository, worldStem, Optional.of(gameRules), new MinecraftExt.StartReplayServerInfo(replayUuid, playbackFileSystem, metadata));
+            ((MinecraftExt)Minecraft.getInstance()).flashback$startReplayServer(access, packRepository, worldStem, Optional.of(gameRules), new MinecraftExt.StartReplayServerInfo(replayUuid, playbackFileSystem, metadata, path));
             playbackFileSystem = null;
 
             TaskbarManager.launchTaskbarManager();
