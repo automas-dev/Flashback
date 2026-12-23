@@ -181,6 +181,7 @@ public class ReplayServer extends IntegratedServer {
 
     private Component shutdownReason = null;
     private FileSystem playbackFileSystem;
+    private volatile Path replayPath;
     private boolean initializedWithSnapshot = false;
 
     private final IgnoredCustomPayloads ignoredCustomPayloads = new IgnoredCustomPayloads();
@@ -191,6 +192,7 @@ public class ReplayServer extends IntegratedServer {
         this.playbackUUID = info.playbackUUID();
         this.playbackFileSystem = info.playbackFileSystem();
         this.metadata = info.metadata();
+        this.replayPath = info.replayPath();
 
         this.gamePacketHandler = new ReplayGamePacketHandler(this);
         this.configurationPacketHandler = new ReplayConfigurationPacketHandler(this);
@@ -212,6 +214,17 @@ public class ReplayServer extends IntegratedServer {
 
     public FlashbackMeta getMetadata() {
         return this.metadata;
+    }
+
+    /**
+     * The replay file that is open. Changed by "Save As", while the replay is still read from the original file.
+     */
+    public Path getReplayPath() {
+        return this.replayPath;
+    }
+
+    public void setReplayPath(Path replayPath) {
+        this.replayPath = replayPath;
     }
 
     public void updateRegistry(FeatureFlagSet featureFlagSet,

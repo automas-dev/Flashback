@@ -2,8 +2,10 @@ package com.moulberry.flashback.editor.ui.windows;
 
 import com.moulberry.flashback.Flashback;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
+import com.moulberry.flashback.editor.ReplaySaveAs;
 import com.moulberry.flashback.exporting.ExportJobQueue;
 import com.moulberry.flashback.screen.select_replay.SelectReplayScreen;
+import com.moulberry.flashback.utils.AsyncFileDialogs;
 import imgui.moulberry90.ImGui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -68,6 +70,14 @@ public class MainMenuBar {
                     ImGui.endMenu();
                 }
             }
+            boolean canSaveAs = !ReplaySaveAs.isSaving() && !AsyncFileDialogs.hasDialog();
+            if (ImGui.menuItem(I18n.get("flashback.menu.file.save_as") + "##SaveAs", false, canSaveAs)) {
+                ReplaySaveAs.open(true);
+            }
+            if (ImGui.menuItem(I18n.get("flashback.menu.file.save_copy_as") + "##SaveCopyAs", false, canSaveAs)) {
+                ReplaySaveAs.open(false);
+            }
+            ImGui.separator();
             if (ImGui.menuItem(I18n.get("flashback.exit_replay") + "##ExitReplay")) {
                 Minecraft minecraft = Minecraft.getInstance();
                 if (minecraft.level != null) {
