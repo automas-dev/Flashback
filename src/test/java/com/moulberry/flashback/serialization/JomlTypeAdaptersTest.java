@@ -1,8 +1,8 @@
 package com.moulberry.flashback.serialization;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
+import com.moulberry.flashback.FlashbackGson;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
@@ -16,12 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JomlTypeAdaptersTest {
 
-    private static final Gson GSON = new GsonBuilder()
-        .registerTypeAdapter(Vector3f.class, new Vector3fTypeAdapater())
-        .registerTypeAdapter(Vector3d.class, new Vector3dTypeAdapater())
-        .registerTypeAdapter(Quaternionf.class, new QuaternionfTypeAdapater())
-        .registerTypeAdapter(Quaterniond.class, new QuaterniondTypeAdapater())
-        .create();
+    private static final Gson GSON = FlashbackGson.COMPRESSED;
 
     private static void assertRoundTrips(String expectedJson, Object value) {
         assertEquals(expectedJson, GSON.toJson(value));

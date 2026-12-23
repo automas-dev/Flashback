@@ -70,11 +70,8 @@ The dev client runs from `run/` (ignored by git), so worlds are saved in `run/sa
 Tests live in `src/test/java` and use JUnit 5. `fabric-loader-junit` starts Fabric Loader for the test run, so tests can use Minecraft and Flashback classes with mixins and access wideners applied. Tests that touch game content should bootstrap Minecraft first:
 
 ```java
-@BeforeAll
-static void bootstrap() {
-    SharedConstants.tryDetectVersion();
-    Bootstrap.bootStrap();
-}
+@ExtendWith(MinecraftBootstrap.class)
+class MyTest {
 ```
 
 Tests run from `build/junit/`, so files Fabric Loader writes during the run stay out of the project root.

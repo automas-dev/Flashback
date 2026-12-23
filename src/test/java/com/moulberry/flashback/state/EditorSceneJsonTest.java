@@ -3,6 +3,7 @@ package com.moulberry.flashback.state;
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import com.moulberry.flashback.FlashbackGson;
+import com.moulberry.flashback.MinecraftBootstrap;
 import com.moulberry.flashback.combo_options.TrackingBodyPart;
 import com.moulberry.flashback.keyframe.Keyframe;
 import com.moulberry.flashback.keyframe.KeyframeRegistry;
@@ -10,11 +11,10 @@ import com.moulberry.flashback.keyframe.KeyframeType;
 import com.moulberry.flashback.keyframe.impl.*;
 import com.moulberry.flashback.keyframe.interpolation.InterpolationType;
 import com.moulberry.flashback.keyframe.types.*;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -27,15 +27,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Tests the parts of EditorState's JSON which contain keyframes */
+@ExtendWith(MinecraftBootstrap.class)
 class EditorSceneJsonTest {
 
     private static final Gson GSON = FlashbackGson.COMPRESSED;
 
     @BeforeAll
     static void setup() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-
         // Normally done by Flashback's initializer. Registering twice is harmless
         List.of(CameraKeyframeType.INSTANCE, CameraOrbitKeyframeType.INSTANCE, TrackEntityKeyframeType.INSTANCE,
             CameraShakeKeyframeType.INSTANCE, FOVKeyframeType.INSTANCE, SpeedKeyframeType.INSTANCE,

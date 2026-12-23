@@ -43,15 +43,19 @@ class KeyframeChangeTest {
         assertSame(to, KeyframeChange.interpolateSafe(from, to, 0.5));
     }
 
+    private static float interpolateFov(KeyframeChangeFov from, KeyframeChangeFov to, double amount) {
+        return assertInstanceOf(KeyframeChangeFov.class, from.interpolate(to, amount)).fov();
+    }
+
     @Test
     void fovInterpolatesInFocalLengthSpace() {
         KeyframeChangeFov from = new KeyframeChangeFov(30);
         KeyframeChangeFov to = new KeyframeChangeFov(90);
 
-        assertEquals(30f, assertInstanceOf(KeyframeChangeFov.class, from.interpolate(to, 0)).fov(), 1e-3f);
-        assertEquals(90f, assertInstanceOf(KeyframeChangeFov.class, from.interpolate(to, 1)).fov(), 1e-3f);
+        assertEquals(30f, interpolateFov(from, to, 0), 1e-3f);
+        assertEquals(90f, interpolateFov(from, to, 1), 1e-3f);
 
-        float middle = assertInstanceOf(KeyframeChangeFov.class, from.interpolate(to, 0.5)).fov();
+        float middle = interpolateFov(from, to, 0.5);
         float expectedFocalLength = (Utils.fovToFocalLength(30) + Utils.fovToFocalLength(90)) / 2;
         assertEquals(expectedFocalLength, Utils.fovToFocalLength(middle), 1e-4f);
     }

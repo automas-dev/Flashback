@@ -161,10 +161,6 @@ jacoco {
 
 jacocoTestReport {
     dependsOn test
-    reports {
-        html.required = true
-        xml.required = true
-    }
 }
 
 // Line coverage minimums for classes that have tests. Most of the mod can't be unit tested yet, so
@@ -216,14 +212,8 @@ check.dependsOn jacocoTestCoverageVerification
 
 // Formatting. Only basic whitespace rules, so that the code stays easy to merge with upstream
 spotless {
-    java {
-        target "src/*/java/**/*.java"
-        leadingTabsToSpaces(4)
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
-    groovyGradle {
-        target "build.gradle"
+    format("code") {
+        target "src/*/java/**/*.java", "build.gradle"
         leadingTabsToSpaces(4)
         trimTrailingWhitespace()
         endWithNewline()

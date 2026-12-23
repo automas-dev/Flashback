@@ -4,16 +4,15 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.moulberry.flashback.FlashbackGson;
+import com.moulberry.flashback.MinecraftBootstrap;
 import com.moulberry.flashback.combo_options.TrackingBodyPart;
 import com.moulberry.flashback.keyframe.impl.*;
 import com.moulberry.flashback.keyframe.interpolation.InterpolationType;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import org.joml.Vector3d;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -33,15 +32,10 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
  * The JSON here is what's stored in users' saved scenes. If one of these tests fails because
  * the format changed, make sure that scenes in the old format can still be loaded.
  */
+@ExtendWith(MinecraftBootstrap.class)
 class KeyframeJsonTest {
 
     private static final Gson GSON = FlashbackGson.COMPRESSED;
-
-    @BeforeAll
-    static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
 
     static Stream<Arguments> keyframes() {
         return Stream.of(

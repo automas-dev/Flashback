@@ -9,8 +9,7 @@ help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 setup: ## Download dependencies and generate Minecraft sources for IDEs
-	$(GRADLE) $(GRADLE_FLAGS) classes testClasses
-	$(GRADLE) $(GRADLE_FLAGS) genSources
+	$(GRADLE) $(GRADLE_FLAGS) classes testClasses genSources
 
 build: ## Compile, run tests and assemble the mod jar (build/libs)
 	$(GRADLE) $(GRADLE_FLAGS) build

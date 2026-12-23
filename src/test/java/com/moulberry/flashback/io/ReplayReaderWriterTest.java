@@ -1,19 +1,20 @@
 package com.moulberry.flashback.io;
 
 import com.moulberry.flashback.Flashback;
+import com.moulberry.flashback.MinecraftBootstrap;
 import com.moulberry.flashback.action.Action;
 import com.moulberry.flashback.action.ActionRegistry;
 import com.moulberry.flashback.playback.ReplayServer;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Uses fake actions which ignore the ReplayServer, so null can be passed in its place.
  */
+@ExtendWith(MinecraftBootstrap.class)
 class ReplayReaderWriterTest {
 
     private static final List<String> handled = new ArrayList<>();
@@ -63,9 +65,6 @@ class ReplayReaderWriterTest {
 
     @BeforeAll
     static void setup() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-
         ActionRegistry.register(IntAction.INSTANCE);
         ActionRegistry.register(EmptyAction.INSTANCE);
     }
@@ -83,6 +82,11 @@ class ReplayReaderWriterTest {
         return new ReplayReader(Unpooled.wrappedBuffer(bytes), RegistryAccess.EMPTY);
     }
 
+    private static void writeEmptySnapshot(ReplayWriter writer) {
+        writer.startSnapshot();
+        writer.endSnapshot();
+    }
+
     private static void writeInt(ReplayWriter writer, int value) {
         writer.startAction(IntAction.INSTANCE);
         writer.friendlyByteBuf().writeInt(value);
@@ -97,16 +101,13 @@ class ReplayReaderWriterTest {
             buf.writeIdentifier(Identifier.parse(action));
         }
         buf.writeInt(snapshotSize);
-        byte[] bytes = new byte[buf.readableBytes()];
-        buf.readBytes(bytes);
-        return bytes;
+        return ByteBufUtil.getBytes(buf);
     }
 
     @Test
     void readsBackWrittenActionsInOrder() {
         ReplayWriter writer = newWriter();
-        writer.startSnapshot();
-        writer.endSnapshot();
+        writeEmptySnapshot(writer);
         writeInt(writer, 1);
         writer.startAndFinishAction(EmptyAction.INSTANCE);
         writeInt(writer, 2);
@@ -136,8 +137,7 @@ class ReplayReaderWriterTest {
     @Test
     void resetToStartReplaysActions() {
         ReplayWriter writer = newWriter();
-        writer.startSnapshot();
-        writer.endSnapshot();
+        writeEmptySnapshot(writer);
         writeInt(writer, 1);
 
         ReplayReader reader = newReader(writer.popBytes());
@@ -153,15 +153,13 @@ class ReplayReaderWriterTest {
     @Test
     void popBytesResetsWriter() {
         ReplayWriter writer = newWriter();
-        writer.startSnapshot();
-        writer.endSnapshot();
+        writeEmptySnapshot(writer);
         writeInt(writer, 1);
         byte[] first = writer.popBytes();
 
         assertThrows(IllegalStateException.class, () -> writer.startAction(IntAction.INSTANCE));
 
-        writer.startSnapshot();
-        writer.endSnapshot();
+        writeEmptySnapshot(writer);
         writeInt(writer, 1);
         assertArrayEquals(first, writer.popBytes());
     }
@@ -233,8 +231,7 @@ class ReplayReaderWriterTest {
     @Test
     void readerRejectsActionsThatLeaveUnreadBytes() {
         ReplayWriter writer = newWriter();
-        writer.startSnapshot();
-        writer.endSnapshot();
+        writeEmptySnapshot(writer);
         writer.startAction(EmptyAction.INSTANCE);
         writer.friendlyByteBuf().writeInt(1);
         writer.finishAction(EmptyAction.INSTANCE);
