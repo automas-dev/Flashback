@@ -3,7 +3,7 @@ GRADLE_FLAGS ?=
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup build jar test test-one check run-client clean sources
+.PHONY: help setup build jar test test-one coverage check run-client clean sources
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -24,6 +24,9 @@ test: ## Run the test suite
 test-one: ## Run tests matching a filter, e.g. make test-one T='*ReplayTest*'
 	@test -n "$(T)" || (echo "Usage: make test-one T='<test filter>'" && exit 1)
 	$(GRADLE) $(GRADLE_FLAGS) test --tests '$(T)'
+
+coverage: ## Run tests, write a coverage report (build/reports/jacoco) and check minimums
+	$(GRADLE) $(GRADLE_FLAGS) jacocoTestReport jacocoTestCoverageVerification
 
 check: ## Run all verification tasks
 	$(GRADLE) $(GRADLE_FLAGS) check

@@ -43,6 +43,7 @@ Versions are set in `gradle.properties` and `build.gradle`.
 | Sodium, Iris, Distant Horizons, Bobby, Simple Voice Chat, Mod Menu, ScalableLux, Moonrise | Compile-only, for mod compatibility |
 | DevAuth | Dev environment only: log in with a real Minecraft account in `runClient` |
 | JUnit 5, fabric-loader-junit | Tests |
+| JaCoCo | Test coverage |
 
 ### Common tasks
 
@@ -55,6 +56,7 @@ Run `make` with no arguments to list every target.
 | `make jar` | Build the mod jar without running tests |
 | `make test` | Run the test suite |
 | `make test-one T='*SomeTest*'` | Run only tests matching a filter |
+| `make coverage` | Run tests, write a coverage report and check coverage minimums |
 | `make run-client` | Launch Minecraft with the mod in a dev environment |
 | `make clean` | Remove build outputs |
 

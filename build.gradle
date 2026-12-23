@@ -14,6 +14,7 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
     id 'com.gradleup.shadow' version "9.3.0"
     id 'maven-publish'
+    id 'jacoco'
 }
 
 version = project.mod_version
@@ -145,7 +146,61 @@ test {
         events "passed", "skipped", "failed"
         exceptionFormat "full"
     }
+    jacoco {
+        // Fabric Loader defines classes through its own class loader
+        includeNoLocationClasses = true
+        includes = ["com.moulberry.flashback.*"]
+    }
 }
+
+jacoco {
+    toolVersion = project.jacoco_version
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        html.required = true
+        xml.required = true
+    }
+}
+
+// Line coverage minimums for classes that have tests. Most of the mod can't be unit tested yet, so
+// there is no project-wide minimum. When adding tests for a class, add the class here too.
+def coverageMinimums = [
+    "0.70": [
+        "com.moulberry.flashback.FreezeSlowdownFormula",
+        "com.moulberry.flashback.Interpolation",
+        "com.moulberry.flashback.Utils",
+        "com.moulberry.flashback.io.ReplayWriter",
+        "com.moulberry.flashback.keyframe.change.KeyframeChange",
+        "com.moulberry.flashback.keyframe.change.KeyframeChangeFov",
+        "com.moulberry.flashback.keyframe.interpolation.SidedInterpolationType",
+        "com.moulberry.flashback.serialization.*",
+        "com.moulberry.flashback.spline.*",
+    ],
+    // handleSnapshot needs a real ReplayServer
+    "0.60": ["com.moulberry.flashback.io.ReplayReader"],
+]
+
+jacocoTestCoverageVerification {
+    dependsOn test
+    violationRules {
+        coverageMinimums.each { minimumCoverage, classes ->
+            rule {
+                element = "CLASS"
+                includes = classes
+                limit {
+                    counter = "LINE"
+                    value = "COVEREDRATIO"
+                    minimum = new BigDecimal(minimumCoverage)
+                }
+            }
+        }
+    }
+}
+
+check.dependsOn jacocoTestCoverageVerification
 
 processResources {
     inputs.property "version", project.version
