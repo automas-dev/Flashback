@@ -204,6 +204,7 @@
   "flashback.remove_all": "Remove All",
   "flashback.export_screenshot": "Export Screenshot",
   "flashback.resolution": "Resolution",
+  "flashback.export_scene": "Scene",
   "flashback.ssaa": "SSAA",
   "flashback.ssaa_tooltip": "Supersampling Anti-Aliasing: Remove jagged edges by rendering the game at double resolution and downscaling",
   "flashback.depth_map": "Depth Map",
