@@ -18,6 +18,66 @@ If you need assistance installing or using the mod, feel free to join the [disco
 
 Flashback currently does not accept outside contributions
 
+## Development
+
+### Requirements
+
+- **JDK 25**: a full JDK, not just a JRE (e.g. `sudo apt install openjdk-25-jdk-headless` on Debian/Ubuntu)
+- **make**: optional, the Makefile is a thin wrapper around the Gradle wrapper (`./gradlew`)
+- An internet connection for the first build, which downloads Gradle, Minecraft and all dependencies
+
+Gradle itself does not need to be installed: the included wrapper fetches the right version (see `gradle/wrapper/gradle-wrapper.properties`).
+
+### Project dependencies
+
+Versions are set in `gradle.properties` and `build.gradle`.
+
+| Dependency | Purpose |
+|---|---|
+| Minecraft 26.4, Fabric Loader, Fabric API | Mod platform |
+| Lattice | Config UI (bundled) |
+| MixinConstraints, MixinSquared | Mixin utilities (bundled) |
+| Apache Commons Math | Math utilities (bundled) |
+| JavaCV / FFmpeg (bytedeco) | Video export (shaded); custom FFmpeg natives in `ffmpeg/` |
+| ImGui (Java binding) | Editor UI (shaded); jars in `deps/` |
+| Sodium, Iris, Distant Horizons, Bobby, Simple Voice Chat, Mod Menu, ScalableLux, Moonrise | Compile-only, for mod compatibility |
+| DevAuth | Dev environment only: log in with a real Minecraft account in `runClient` |
+| JUnit 5, fabric-loader-junit | Tests |
+
+### Common tasks
+
+Run `make` with no arguments to list every target.
+
+| Command | What it does |
+|---|---|
+| `make setup` | First-time setup: download dependencies and generate decompiled Minecraft sources for your IDE |
+| `make build` | Compile, run tests and build the mod jar into `build/libs/` |
+| `make jar` | Build the mod jar without running tests |
+| `make test` | Run the test suite |
+| `make test-one T='*SomeTest*'` | Run only tests matching a filter |
+| `make run-client` | Launch Minecraft with the mod in a dev environment |
+| `make clean` | Remove build outputs |
+
+The dev client runs from `run/` (ignored by git), so worlds are saved in `run/saves/` and Flashback recordings in `run/flashback/replays/`. `make clean` does not touch this folder.
+
+### Tests
+
+Tests live in `src/test/java` and use JUnit 5. `fabric-loader-junit` starts Fabric Loader for the test run, so tests can use Minecraft and Flashback classes with mixins and access wideners applied. Tests that touch game content should bootstrap Minecraft first:
+
+```java
+@BeforeAll
+static void bootstrap() {
+    SharedConstants.tryDetectVersion();
+    Bootstrap.bootStrap();
+}
+```
+
+Tests run from `build/junit/`, so files Fabric Loader writes during the run stay out of the project root.
+
+### IDE
+
+Open the project folder in IntelliJ IDEA as a Gradle project, and set the project SDK to JDK 25. Fabric Loom generates run configurations for the client.
+
 ## License
 
 This project is licensed with a custom license, see [LICENSE.md](https://github.com/Moulberry/Flashback/blob/master/LICENSE.md)
