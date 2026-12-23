@@ -337,6 +337,8 @@ public class FlashbackConfigV1 {
         public String defaultExportPath = null;
     }
 
+    public ExportPresets exportPresets = new ExportPresets();
+
     public ForceDefaultExportSettings forceDefaultExportSettings = new ForceDefaultExportSettings();
 
     private transient int saveDelay = 0;

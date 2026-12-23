@@ -565,7 +565,7 @@ public class ExportJob {
             this.shouldChangeFramebufferSize = true;
 
             if (cancel) {
-                ExportJobQueue.drainingQueue = false;
+                ExportJobQueue.stop();
                 break;
             }
         }

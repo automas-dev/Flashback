@@ -29,4 +29,19 @@ public record ExportSettings(@Nullable String name, EditorState editorState,
         return this.audioCodec != null;
     }
 
+    /**
+     * Returns these settings with a copy of the editor state, so that running an export can't
+     * change the settings of a queued job that may be run again.
+     */
+    public ExportSettings withEditorStateCopy() {
+        return new ExportSettings(this.name, this.editorState == null ? null : this.editorState.copy(),
+            this.initialCameraPosition, this.initialCameraYaw, this.initialCameraPitch,
+            this.resolutionX, this.resolutionY, this.startTick, this.endTick,
+            this.projection, this.orthographicZoom,
+            this.framerate, this.resetRng, this.depthMap,
+            this.container, this.codec, this.encoder, this.bitrate, this.transparent, this.ssaa, this.noGui,
+            this.stereoAudio, this.audioCodec,
+            this.output, this.pngSequenceFormat);
+    }
+
 }

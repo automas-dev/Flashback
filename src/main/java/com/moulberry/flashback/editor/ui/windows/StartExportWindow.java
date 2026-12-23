@@ -8,6 +8,8 @@ import com.moulberry.flashback.combo_options.ExportProjection;
 import com.moulberry.flashback.combo_options.Sizing;
 import com.moulberry.flashback.combo_options.VideoCodec;
 import com.moulberry.flashback.combo_options.VideoContainer;
+import com.moulberry.flashback.configuration.ExportPreset;
+import com.moulberry.flashback.configuration.ExportPresets;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
 import com.moulberry.flashback.editor.ui.ReplayUI;
 import com.moulberry.flashback.exporting.ExportJobQueue;
@@ -44,14 +46,17 @@ public class StartExportWindow {
     private static final int[] lastFramebufferSize = new int[]{0, 0};
     private static AspectRatio lastCustomAspectRatio = null;
 
-    private static final int[] startEndTick = new int[]{-1, -1};
+    static final int[] startEndTick = new int[]{-1, -1};
+    static int exportSceneIndex = -1;
 
     private static VideoContainer[] supportedContainers = null;
     private static VideoContainer[] supportedContainersWithTransparency = null;
 
-    private static final ImString bitrate = ImGuiHelper.createResizableImString("20m");
+    private static final ImString bitrate = ImGuiHelper.createResizableImString(ExportPreset.DEFAULT_BITRATE);
     private static final ImString jobName = ImGuiHelper.createResizableImString("");
-    private static final ImString pngSequenceFormat = ImGuiHelper.createResizableImString("%04d");
+    private static final ImString pngSequenceFormat = ImGuiHelper.createResizableImString(ExportPreset.DEFAULT_PNG_SEQUENCE_FORMAT);
+    private static final ImString presetName = ImGuiHelper.createResizableImString("");
+    private static @Nullable String selectedPreset = null;
 
     private static String installedIncompatibleModsString = null;
     private static final List<String> potentialIncompatibleMods = List.of(
@@ -140,7 +145,14 @@ public class StartExportWindow {
 
             FlashbackConfigV1 config = Flashback.getConfig();
 
+            ImGuiHelper.separatorWithText(I18n.get("flashback.export_presets"));
+            renderPresets(config);
+
             ImGuiHelper.separatorWithText(I18n.get("flashback.capture_options"));
+
+            if (editorState != null) {
+                renderSceneSelector(editorState);
+            }
 
             ImGuiHelper.inputInt(I18n.get("flashback.resolution"), config.internalExport.resolution);
 
@@ -153,7 +165,7 @@ public class StartExportWindow {
                 if (ImGuiHelper.inputInt(I18n.get("flashback.start_end_tick"), startEndTick)) {
                     ReplayServer replayServer = Flashback.getReplayServer();
                     if (editorState != null && replayServer != null) {
-                        editorState.setExportTicks(startEndTick[0], startEndTick[1], replayServer.getTotalReplayTicks());
+                        editorState.setExportTicks(exportSceneIndex, startEndTick[0], startEndTick[1], replayServer.getTotalReplayTicks());
                     }
                 }
             }
@@ -266,7 +278,7 @@ public class StartExportWindow {
             }
             ImGui.sameLine();
             if (ImGui.button(I18n.get("flashback.add_to_queue"), buttonSize, ReplayUI.scaleUi(25)) && !isFullscreen) {
-                jobName.set(I18n.get("flashback.job_n", ExportJobQueue.count()+1));
+                jobName.set(defaultJobName());
                 ImGui.openPopup("QueuedJobName");
             }
             if (isFullscreen) ImGui.endDisabled();
@@ -287,6 +299,15 @@ public class StartExportWindow {
                 }
                 if (isFullscreen) ImGui.endDisabled();
                 ImGui.sameLine();
+                String jobNameString = ImGuiHelper.getString(jobName);
+                boolean canSavePreset = canSavePresetAs(jobNameString);
+                if (!canSavePreset) ImGui.beginDisabled();
+                if (ImGui.button(I18n.get("flashback.save_as_preset")) && canSavePreset) {
+                    savePreset(jobNameString, config);
+                    ImGui.closeCurrentPopup();
+                }
+                if (!canSavePreset) ImGui.endDisabled();
+                ImGui.sameLine();
                 if (ImGui.button(I18n.get("gui.back")) || ReplayUI.consumeCancel()) {
                     ImGui.closeCurrentPopup();
                 }
@@ -295,6 +316,180 @@ public class StartExportWindow {
 
             ImGuiHelper.endPopupModalCloseable();
         }
+    }
+
+    /**
+     * Each replay has its own queue, numbered from 1, and the job name is the default file name.
+     * The replay's name keeps jobs from different replays from getting the same file.
+     */
+    private static String defaultJobName() {
+        String job = I18n.get("flashback.job_n", ExportJobQueue.count()+1);
+        ReplayServer replayServer = Flashback.getReplayServer();
+        String replayName = replayServer == null ? null : replayServer.getMetadata().name;
+        if (replayName == null || replayName.isBlank()) {
+            return job;
+        }
+        return replayName.trim() + " " + job;
+    }
+
+    private static ExportPresets presets(FlashbackConfigV1 config) {
+        if (config.exportPresets == null) {
+            config.exportPresets = new ExportPresets();
+        }
+        return config.exportPresets;
+    }
+
+    private static void renderPresets(FlashbackConfigV1 config) {
+        ExportPresets presets = presets(config);
+        boolean defaultSelected = ExportPresets.DEFAULT_NAME.equals(selectedPreset);
+        if (!defaultSelected && !presets.contains(selectedPreset)) {
+            selectedPreset = null;
+        }
+        // The built-in Default preset can be loaded, but not saved over or deleted
+        boolean savedSelected = selectedPreset != null && !defaultSelected;
+
+        String defaultLabel = I18n.get("flashback.export_preset_default");
+        String preview = defaultSelected ? defaultLabel : selectedPreset;
+        ImGui.setNextItemWidth(ReplayUI.scaleUi(150));
+        if (ImGui.beginCombo(I18n.get("flashback.export_preset"), preview == null ? I18n.get("flashback.export_preset_none") : preview)) {
+            if (ImGui.selectable(defaultLabel + "##BuiltInDefault", defaultSelected)) {
+                loadDefaultPreset(config);
+            }
+            if (defaultSelected) ImGui.setItemDefaultFocus();
+            ImGuiHelper.tooltip(I18n.get("flashback.export_preset_default_tooltip"));
+
+            String[] names = presets.names();
+            for (int i = 0; i < names.length; i++) {
+                ImGui.pushID(i);
+                boolean selected = savedSelected && names[i].equals(selectedPreset);
+                if (ImGui.selectable(names[i], selected)) {
+                    loadPreset(names[i], config);
+                }
+                if (selected) ImGui.setItemDefaultFocus();
+                ImGui.popID();
+            }
+            ImGui.endCombo();
+        }
+
+        ImGui.sameLine();
+        if (ImGui.button(I18n.get("flashback.save_preset"))) {
+            presetName.set(savedSelected ? selectedPreset : "");
+            ImGui.openPopup("SavePresetName");
+        }
+
+        ImGui.sameLine();
+        if (!savedSelected) ImGui.beginDisabled();
+        if (ImGui.button(I18n.get("flashback.delete")) && savedSelected) {
+            presets.delete(selectedPreset);
+            selectedPreset = null;
+            config.saveToDefaultFolder();
+        }
+        if (!savedSelected) ImGui.endDisabled();
+
+        if (ImGuiHelper.beginPopup("SavePresetName")) {
+            ImGui.setNextItemWidth(ReplayUI.scaleUi(150));
+            ImGui.inputText(I18n.get("flashback.export_preset_name"), presetName);
+
+            String name = ImGuiHelper.getString(presetName);
+            boolean reserved = isReservedPresetName(name);
+            if (reserved) {
+                ImGui.textDisabled(I18n.get("flashback.export_preset_reserved"));
+            } else if (presets.contains(name)) {
+                ImGui.textDisabled(I18n.get("flashback.export_preset_overwrite"));
+            }
+
+            boolean canSave = canSavePresetAs(name);
+            if (!canSave) ImGui.beginDisabled();
+            if ((ImGui.button(I18n.get("flashback.save_preset")) || ReplayUI.consumeConfirm()) && canSave) {
+                savePreset(name, config);
+                ImGui.closeCurrentPopup();
+            }
+            if (!canSave) ImGui.endDisabled();
+            ImGui.sameLine();
+            if (ImGui.button(I18n.get("gui.back")) || ReplayUI.consumeCancel()) {
+                ImGui.closeCurrentPopup();
+            }
+            ImGui.endPopup();
+        }
+    }
+
+    private static boolean canSavePresetAs(String name) {
+        return !name.isBlank() && !isReservedPresetName(name);
+    }
+
+    private static boolean isReservedPresetName(String name) {
+        return ExportPresets.isReservedName(name)
+            || name.trim().equalsIgnoreCase(I18n.get("flashback.export_preset_default"));
+    }
+
+    private static void loadDefaultPreset(FlashbackConfigV1 config) {
+        config.internalExport = ExportPreset.defaults(config.internalExport.defaultExportPath, config.forceDefaultExportSettings);
+        bitrate.set(ExportPreset.DEFAULT_BITRATE);
+        pngSequenceFormat.set(ExportPreset.DEFAULT_PNG_SEQUENCE_FORMAT);
+        selectedPreset = ExportPresets.DEFAULT_NAME;
+        config.delayedSaveToDefaultFolder();
+    }
+
+    /**
+     * Saves the current settings under the name, which the caller has checked isn't blank or reserved.
+     */
+    private static void savePreset(String name, FlashbackConfigV1 config) {
+        ExportPreset preset = ExportPreset.capture(config.internalExport,
+            ImGuiHelper.getString(bitrate), ImGuiHelper.getString(pngSequenceFormat));
+        selectedPreset = presets(config).save(name, preset);
+        config.saveToDefaultFolder();
+    }
+
+    private static void loadPreset(String name, FlashbackConfigV1 config) {
+        ExportPreset preset = presets(config).get(name);
+        if (preset == null) {
+            return;
+        }
+        config.internalExport = preset.toSettings(config.internalExport.defaultExportPath);
+        if (preset.bitrate != null) {
+            bitrate.set(preset.bitrate);
+        }
+        if (preset.pngSequenceFormat != null) {
+            pngSequenceFormat.set(preset.pngSequenceFormat);
+        }
+        selectedPreset = name;
+        config.delayedSaveToDefaultFolder();
+    }
+
+    private static void renderSceneSelector(EditorState editorState) {
+        List<String> sceneNames = editorState.getSceneNames();
+        if (exportSceneIndex < 0 || exportSceneIndex >= sceneNames.size()) {
+            selectExportScene(editorState, editorState.getSceneIndex());
+        }
+
+        // Nothing to choose between
+        if (sceneNames.size() <= 1) {
+            return;
+        }
+
+        int[] selected = new int[]{exportSceneIndex};
+        if (ImGuiHelper.combo(I18n.get("flashback.export_scene"), selected, sceneNames.toArray(new String[0]))) {
+            selectExportScene(editorState, selected[0]);
+        }
+    }
+
+    static void selectExportScene(EditorState editorState, int sceneIndex) {
+        exportSceneIndex = sceneIndex;
+        var startAndEnd = editorState.getExportStartAndEnd(sceneIndex);
+        startEndTick[0] = startAndEnd.start();
+        startEndTick[1] = startAndEnd.end();
+    }
+
+    @Nullable
+    static String getExportSceneName(@Nullable EditorState editorState) {
+        if (editorState == null) {
+            return null;
+        }
+        List<String> sceneNames = editorState.getSceneNames();
+        if (exportSceneIndex >= 0 && exportSceneIndex < sceneNames.size()) {
+            return sceneNames.get(exportSceneIndex);
+        }
+        return null;
     }
 
     private static void renderVideoOptions(EditorState editorState, FlashbackConfigV1 config) {
@@ -400,19 +595,26 @@ public class StartExportWindow {
             numBitrate = stringToBitrate(ImGuiHelper.getString(bitrate));
         }
 
-        String defaultName = getDefaultFilename(name, config.internalExport.container.extension(), config);
+        // The file dialog is async and the export dialog stays interactive, so capture the selection now
+        int sceneIndex = exportSceneIndex;
+        int startTick = startEndTick[0];
+        int endTick = startEndTick[1];
+
+        String defaultName = getDefaultFilename(name, config.internalExport.container.extension(), config,
+            getExportSceneName(EditorStateManager.getCurrent()));
 
         Function<String, ExportSettings> callback = pathStr -> {
             if (pathStr != null) {
-                EditorState editorState = EditorStateManager.getCurrent();
-                if (editorState == null) {
+                EditorState liveEditorState = EditorStateManager.getCurrent();
+                if (liveEditorState == null) {
                     return null;
                 }
+                EditorState editorState = liveEditorState.copyWithScene(sceneIndex);
 
                 int start, end;
-                if (startEndTick[0] >= 0 && startEndTick[1] >= 0) {
-                    start = Math.max(0, startEndTick[0]);
-                    end = Math.max(start, startEndTick[1]);
+                if (startTick >= 0 && endTick >= 0) {
+                    start = Math.max(0, startTick);
+                    end = Math.max(start, endTick);
                 } else {
                     var firstAndLastInTracks = editorState.getFirstAndLastTicksInTracks();
                     start = firstAndLastInTracks.start();
@@ -459,7 +661,7 @@ public class StartExportWindow {
 
                 Path path = Path.of(pathStr);
                 config.internalExport.defaultExportPath = path.getParent().toString();
-                return new ExportSettings(name, editorState.copy(),
+                return new ExportSettings(name, editorState,
                     player.position(), player.getYRot(), player.getXRot(),
                     config.internalExport.resolution[0], config.internalExport.resolution[1], start, end,
                     config.internalExport.projection, config.internalExport.orthographicZoom[0],
@@ -506,6 +708,13 @@ public class StartExportWindow {
     }
 
     public static @NotNull String getDefaultFilename(@Nullable String name, String extension, FlashbackConfigV1 config) {
+        return getDefaultFilename(name, extension, config, null);
+    }
+
+    /**
+     * @param sceneName the name to use for %scene%, or null to use the current scene
+     */
+    public static @NotNull String getDefaultFilename(@Nullable String name, String extension, FlashbackConfigV1 config, @Nullable String sceneName) {
         Path defaultPath = FabricLoader.getInstance().getGameDir();
 
         try {
@@ -523,13 +732,13 @@ public class StartExportWindow {
             } catch (Exception ignored) {}
         }
         if (defaultName == null) {
-            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename);
+            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename, sceneName);
             try {
                 defaultName = FileUtil.findAvailableName(defaultPath, desiredName, "." + extension);
             } catch (Exception ignored) {}
         }
         if (defaultName == null) {
-            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename);
+            String desiredName = Utils.resolveFilenameTemplate(Flashback.getConfig().exporting.defaultExportFilename, sceneName);
             defaultName = desiredName + "." + extension;
         }
         return defaultName;
@@ -581,14 +790,14 @@ public class StartExportWindow {
 
         EditorState editorState = EditorStateManager.getCurrent();
         if (editorState == null) {
+            exportSceneIndex = -1;
             startEndTick[0] = -1;
             startEndTick[1] = -1;
             return;
         }
 
-        var startAndEnd = editorState.getExportStartAndEnd();
-        startEndTick[0] = startAndEnd.start();
-        startEndTick[1] = startAndEnd.end();
+        // Default to the scene being edited
+        selectExportScene(editorState, editorState.getSceneIndex());
     }
 
 }
