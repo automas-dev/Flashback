@@ -2,6 +2,7 @@ package com.moulberry.flashback.editor.ui.windows;
 
 import com.moulberry.flashback.Flashback;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
+import com.moulberry.flashback.editor.ui.ImGuiHelper;
 import com.moulberry.flashback.exporting.ExportJobQueue;
 import com.moulberry.flashback.playback.ReplayServer;
 import com.moulberry.flashback.screen.CopyReplayScreen;
@@ -20,7 +21,44 @@ public class MainMenuBar {
     public static void render() {
         if (ImGui.beginMainMenuBar()) {
             renderInner();
+            renderReplayName();
             ImGui.endMainMenuBar();
+        }
+    }
+
+    private static void renderReplayName() {
+        ReplayServer replayServer = Flashback.getReplayServer();
+        if (replayServer == null) {
+            return;
+        }
+
+        String name = replayServer.getMetadata().name;
+        Path replayPath = replayServer.getReplayPath();
+        String fileName = replayPath == null ? null : replayPath.getFileName().toString();
+        if (name == null || name.isBlank()) {
+            // Without a name, the file name is shown on its own as the main label
+            name = fileName;
+            fileName = null;
+        }
+        if (name == null) {
+            return;
+        }
+
+        float spacing = ImGui.getStyle().getItemSpacingX();
+        float textWidth = ImGuiHelper.calcTextWidth(name);
+        if (fileName != null) {
+            textWidth += spacing + ImGuiHelper.calcTextWidth(fileName);
+        }
+
+        float centeredX = (ImGui.getWindowWidth() - textWidth) / 2;
+        // Never draw over the menu items when the window is too narrow
+        float minX = ImGui.getCursorPosX() + spacing;
+        ImGui.setCursorPosX(Math.max(centeredX, minX));
+
+        ImGui.text(name);
+        if (fileName != null) {
+            // The menu bar lays items out horizontally, so this follows the name
+            ImGui.textDisabled(fileName);
         }
     }
 
