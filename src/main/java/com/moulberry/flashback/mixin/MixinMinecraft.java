@@ -17,6 +17,7 @@ import com.moulberry.flashback.combo_options.GlowingOverride;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
 import com.moulberry.flashback.exporting.ExportJob;
 import com.moulberry.flashback.exporting.ExportJobQueue;
+import com.moulberry.flashback.exporting.ExportSettings;
 import com.moulberry.flashback.ext.WindowExt;
 import com.moulberry.flashback.keyframe.handler.MinecraftKeyframeHandler;
 import com.moulberry.flashback.keyframe.handler.TickrateKeyframeCapture;
@@ -306,11 +307,11 @@ public abstract class MixinMinecraft extends ReentrantBlockableEventLoop<Runnabl
 
     @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runAllTasks()V", shift = At.Shift.AFTER))
     public void runTick_runAllTasks(boolean runTick, CallbackInfo ci) {
-        if (ExportJobQueue.drainingQueue) {
-            if (ExportJobQueue.queuedJobs.isEmpty()) {
-                ExportJobQueue.drainingQueue = false;
-            } else if (Flashback.EXPORT_JOB == null) {
-                Flashback.EXPORT_JOB = new ExportJob(ExportJobQueue.queuedJobs.removeFirst());
+        if (ExportJobQueue.drainingQueue && Flashback.EXPORT_JOB == null) {
+            ExportSettings nextJob = ExportJobQueue.takeNextJob();
+            if (nextJob != null) {
+                // Queued jobs are kept to be run again, so each run gets its own copy of the editor state
+                Flashback.EXPORT_JOB = new ExportJob(nextJob.withEditorStateCopy());
             }
         }
 
