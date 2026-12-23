@@ -62,10 +62,9 @@ public class ExportQueueWindow {
                     }
 
                     if (startJob >= 0 && canStartJob) {
-                        ExportSettings settings = ExportJobQueue.queuedJobs.remove(startJob);
-                        Flashback.EXPORT_JOB = new ExportJob(settings);
+                        Flashback.EXPORT_JOB = new ExportJob(ExportJobQueue.jobToRun(startJob));
                     } else if (removeJob >= 0 && canRemoveJob) {
-                        ExportJobQueue.queuedJobs.remove(removeJob);
+                        ExportJobQueue.remove(removeJob);
                     }
 
                     ImGui.endTable();
@@ -78,7 +77,7 @@ public class ExportQueueWindow {
 
             if (!canStartJob) ImGui.beginDisabled();
             if (ImGui.button(I18n.get("flashback.start_all")) && canStartJob) {
-                ExportJobQueue.drainingQueue = true;
+                ExportJobQueue.startAll();
             }
             if (!canStartJob) ImGui.endDisabled();
 
@@ -86,7 +85,7 @@ public class ExportQueueWindow {
 
             if (!canRemoveJob) ImGui.beginDisabled();
             if (ImGui.button(I18n.get("flashback.remove_all")) && canRemoveJob) {
-                ExportJobQueue.queuedJobs.clear();
+                ExportJobQueue.clear();
             }
             if (!canRemoveJob) ImGui.endDisabled();
 
