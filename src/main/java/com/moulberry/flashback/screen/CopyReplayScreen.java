@@ -22,6 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
@@ -167,34 +169,30 @@ public class CopyReplayScreen extends Screen {
         minecraft.gui.setScreen(progressScreen);
 
         AtomicInteger lastPercent = new AtomicInteger();
-        CompletableFuture.supplyAsync(() -> {
+        CompletableFuture.runAsync(() -> {
             try {
-                return ReplayCopier.copy(this.source, target, newName, fraction -> {
+                ReplayCopier.CopyResult result = ReplayCopier.copy(this.source, target, newName, fraction -> {
                     int percent = (int) (fraction * 100);
                     if (lastPercent.getAndSet(percent) != percent) {
                         minecraft.execute(() -> progressScreen.progressStagePercentage(percent));
                     }
                 });
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        }, Util.backgroundExecutor()).whenComplete((result, throwable) -> minecraft.execute(() -> {
-            try {
-                if (throwable != null) {
-                    throw throwable;
-                }
                 try {
                     EditorStateManager.copy(result.sourceIdentifier(), result.copyIdentifier(), target);
-                } catch (Throwable t) {
+                } catch (RuntimeException e) {
                     // Don't keep a copy without its keyframes
                     Files.deleteIfExists(target);
-                    throw t;
+                    throw e;
                 }
-            } catch (Throwable t) {
-                Flashback.LOGGER.error("Unable to copy replay {} to {}", this.source, target, t);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }, Util.backgroundExecutor()).whenComplete((ignored, throwable) -> minecraft.execute(() -> {
+            if (throwable != null) {
+                Flashback.LOGGER.error("Unable to copy replay {} to {}", this.source, target, throwable);
                 minecraft.gui.setScreen(new AlertScreen(() -> minecraft.gui.setScreen(this),
                     Component.translatable("flashback.copy_replay.failed"),
-                    Component.literal(String.valueOf(Throwables.getRootCause(t).getMessage()))));
+                    Component.literal(String.valueOf(Throwables.getRootCause(throwable).getMessage()))));
                 return;
             }
 

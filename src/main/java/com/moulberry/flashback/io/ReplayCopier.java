@@ -10,11 +10,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.DoubleConsumer;
@@ -163,8 +166,8 @@ public final class ReplayCopier {
                 }
 
                 JsonObject metadataJson;
-                try (InputStream in = zipFile.getInputStream(metadataEntry)) {
-                    metadataJson = FlashbackGson.PRETTY.fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+                try (Reader reader = new InputStreamReader(zipFile.getInputStream(metadataEntry), StandardCharsets.UTF_8)) {
+                    metadataJson = FlashbackGson.PRETTY.fromJson(reader, JsonObject.class);
                 }
                 FlashbackMeta metadata = metadataJson == null ? null : FlashbackMeta.fromJson(metadataJson);
                 if (metadata == null) {
@@ -181,13 +184,14 @@ public final class ReplayCopier {
                 }
                 byte[] newMetadata = FlashbackGson.PRETTY.toJson(metadataJson).getBytes(StandardCharsets.UTF_8);
 
+                List<ZipArchiveEntry> entries = Collections.list(zipFile.getEntriesInPhysicalOrder());
                 long totalBytes = 0;
-                for (ZipArchiveEntry entry : Collections.list(zipFile.getEntriesInPhysicalOrder())) {
+                for (ZipArchiveEntry entry : entries) {
                     totalBytes += Math.max(0, entry.getCompressedSize());
                 }
 
                 long copiedBytes = 0;
-                for (ZipArchiveEntry entry : Collections.list(zipFile.getEntriesInPhysicalOrder())) {
+                for (ZipArchiveEntry entry : entries) {
                     if (entry.getName().equals(METADATA)) {
                         out.putArchiveEntry(new ZipArchiveEntry(METADATA));
                         out.write(newMetadata);
