@@ -1322,17 +1322,6 @@ public class Flashback implements ModInitializer, ClientModInitializer {
         return gameRules;
     }
 
-    public static void addRecentReplay(Path path) {
-        String pathStr = path.toString();
-        FlashbackConfigV1 config = Flashback.getConfig();
-        config.internal.recentReplays.remove(pathStr);
-        config.internal.recentReplays.add(0, pathStr);
-        if (config.internal.recentReplays.size() > 32) {
-            config.internal.recentReplays.remove(config.internal.recentReplays.size() - 1);
-        }
-        config.delayedSaveToDefaultFolder();
-    }
-
     public static void openReplayWorld(Path path) {
         // Disconnect
         Minecraft minecraft = Minecraft.getInstance();
@@ -1345,7 +1334,15 @@ public class Flashback implements ModInitializer, ClientModInitializer {
         ReplayUI.shownRegistryErrorWarning = false;
         ReplayUI.shownPlayerSpawnErrorWarning = false;
 
-        addRecentReplay(path);
+        // Add as recent
+        String pathStr = path.toString();
+        FlashbackConfigV1 config = Flashback.getConfig();
+        config.internal.recentReplays.remove(pathStr);
+        config.internal.recentReplays.add(0, pathStr);
+        if (config.internal.recentReplays.size() > 32) {
+            config.internal.recentReplays.remove(config.internal.recentReplays.size() - 1);
+        }
+        config.delayedSaveToDefaultFolder();
 
         // Actually load
         FileSystem playbackFileSystem = null;
@@ -1371,7 +1368,6 @@ public class Flashback implements ModInitializer, ClientModInitializer {
                 }
 
                 // Mark that editor state was used by this path so it doesn't get automatically cleaned up
-                EditorStateManager.reset();
                 var editorState = EditorStateManager.get(metadata.replayIdentifier);
                 editorState.usedByPaths.add(path.toString());
             } catch (Exception e) {
