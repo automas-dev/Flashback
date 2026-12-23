@@ -170,6 +170,8 @@ def coverageMinimums = [
         "com.moulberry.flashback.FreezeSlowdownFormula",
         "com.moulberry.flashback.FlashbackGson",
         "com.moulberry.flashback.configuration.ExportPreset*",
+        "com.moulberry.flashback.configuration.NamedEntries",
+        "com.moulberry.flashback.configuration.Workspace*",
         "com.moulberry.flashback.exporting.ExportJobQueue",
         "com.moulberry.flashback.Interpolation",
         "com.moulberry.flashback.Utils",

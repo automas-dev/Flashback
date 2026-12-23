@@ -3,6 +3,7 @@ package com.moulberry.flashback.editor.ui.windows;
 import com.moulberry.flashback.Flashback;
 import com.moulberry.flashback.configuration.FlashbackConfigV1;
 import com.moulberry.flashback.editor.ui.ImGuiHelper;
+import com.moulberry.flashback.editor.ui.WorkspaceManager;
 import com.moulberry.flashback.exporting.ExportJobQueue;
 import com.moulberry.flashback.playback.ReplayServer;
 import com.moulberry.flashback.screen.CopyReplayScreen;
@@ -15,6 +16,7 @@ import net.minecraft.network.chat.Component;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 
 public class MainMenuBar {
 
@@ -140,10 +142,50 @@ public class MainMenuBar {
             ImGui.endMenu();
         }
 
+        renderWorkspaceMenu(config);
+
         ImGui.separator();
 
         if (ImGui.menuItem(I18n.get("flashback.hide_replay_ui") + "##HideReplayUI")) {
             Minecraft.getInstance().gui.hud.toggle();
+        }
+    }
+
+    private static void renderWorkspaceMenu(FlashbackConfigV1 config) {
+        if (!ImGui.beginMenu(I18n.get("flashback.menu.workspace") + "##Workspace")) {
+            return;
+        }
+
+        String[] names = config.workspaces.names();
+        renderWorkspaceItems(names, WorkspaceManager::load);
+        if (names.length > 0) {
+            ImGui.separator();
+        }
+
+        if (ImGui.menuItem(I18n.get("flashback.menu.workspace.save") + "##SaveWorkspace")) {
+            SaveWorkspaceWindow.open();
+        }
+        if (names.length > 0 && ImGui.beginMenu(I18n.get("flashback.menu.workspace.delete") + "##DeleteWorkspace")) {
+            renderWorkspaceItems(names, WorkspaceManager::delete);
+            ImGui.endMenu();
+        }
+
+        ImGui.separator();
+
+        if (ImGui.menuItem(I18n.get("flashback.menu.workspace.restore_default") + "##RestoreDefaultWorkspace")) {
+            WorkspaceManager.restoreDefault();
+        }
+
+        ImGui.endMenu();
+    }
+
+    private static void renderWorkspaceItems(String[] names, Consumer<String> onClick) {
+        for (int i = 0; i < names.length; i++) {
+            ImGui.pushID(i);
+            if (ImGui.menuItem(names[i])) {
+                onClick.accept(names[i]);
+            }
+            ImGui.popID();
         }
     }
 
