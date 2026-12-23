@@ -76,6 +76,20 @@ class MyTest {
 
 Tests run from `build/junit/`, so files Fabric Loader writes during the run stay out of the project root.
 
+### CI and releases
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, tests and a build for every pull request. A push to `main` also creates a version tag. The job that publishes a GitHub release with the mod jar and its SHA-256 file is commented out for now.
+
+The version comes from the latest `vX.Y.Z` tag and the commit message, and replaces `mod_version` from `gradle.properties` (which is only used for local builds):
+
+| Commit message | Next version |
+|---|---|
+| `Release: 1.2` footer | `1.2.0`, or the next patch if `1.2` already exists |
+| `feat: ...` | Minor |
+| `feat!: ...`, `fix!: ...` or `BREAKING CHANGE:` | Major |
+| Anything else | Patch |
+| `Release: none` footer | No new version or tag |
+
 ### IDE
 
 Open the project folder in IntelliJ IDEA as a Gradle project, and set the project SDK to JDK 25. Fabric Loom generates run configurations for the client.

@@ -27,3 +27,7 @@ Line coverage minimums are set per class in `coverageMinimums` in `build.gradle`
 ## Linting
 
 Spotless handles whitespace, Checkstyle (`config/checkstyle/checkstyle.xml`) handles unused imports and likely mistakes. `config/checkstyle/suppressions.xml` lists violations in older code and code merged from upstream. Only add files that come from upstream; fix violations in our own code instead. Don't mass-reformat existing code, it makes merging from upstream harder.
+
+## CI
+
+`.github/workflows/ci.yml` runs lint, tests and a build on PRs. Every push to `main` also creates a version tag (the release job is commented out for now), unless the commit message has a `Release: none` footer. The version comes from git tags and the commit message (see README), not from `mod_version`.

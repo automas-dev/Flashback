@@ -1,0 +1,190 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+
+# One run per branch or PR; a new push to a PR cancels the older run. Runs on main
+# are never cancelled while in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: YAML Lint
+        run: pipx run yamllint -c .yamllint.yml .github
+
+      - name: Spotless and Checkstyle
+        run: make lint
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: lint-report
+          path: build/reports/checkstyle/
+
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit tests and coverage minimums
+        run: make coverage
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-report
+          path: |
+            build/reports/tests/
+            build/reports/jacoco/
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    needs: [lint, test]
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The next version, from the git tags and the commit message; no tag yet.
+      # Off main it is X.Y.Z-pre.<sha>.
+      - name: Next version
+        id: version
+        uses: automas-dev/reusable-workflows/increment_version@v1.1
+        with:
+          dry-run: true
+          prefix: v
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build jar
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: make jar GRADLE_FLAGS="-Pmod_version=$VERSION"
+
+      # Check with: sha256sum -c flashback-X.Y.Z.jar.sha256
+      - name: Hash jar
+        working-directory: build/libs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: sha256sum "flashback-$VERSION.jar" > "flashback-$VERSION.jar.sha256"
+
+      # Disabled for now: artifacts of a public repo can be downloaded by anyone signed in
+      # to GitHub, and LICENSE.md does not allow redistribution. The release job needs this.
+      # - uses: actions/upload-artifact@v7
+      #   with:
+      #     name: flashback-${{ steps.version.outputs.version }}
+      #     path: build/libs/flashback-${{ steps.version.outputs.version }}.jar*
+      #     if-no-files-found: error
+
+  # Creates no tag when the commit message has a "Release: none" footer
+  increment_version:
+    name: Increment Version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    needs: [build]
+
+    uses: automas-dev/reusable-workflows/.github/workflows/increment_version.yml@v1.1
+    with:
+      tag: ${{ needs.build.outputs.tag }}
+
+    permissions:
+      contents: write
+
+  # Disabled for now: LICENSE.md does not allow redistribution. To enable, uncomment
+  # this and the jar upload in the build job, and add release to needs and
+  # allowed-skips in the check job.
+  # # A GitHub release for the new tag, with the jar and its hash. With "Release: none"
+  # # the version is unchanged and the tag output is the existing tag, so skip it.
+  # release:
+  #   name: Release
+  #   if: needs.increment_version.outputs.version != needs.increment_version.outputs.current-version
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 10
+  #
+  #   needs: [build, increment_version]
+  #
+  #   permissions:
+  #     contents: write
+  #
+  #   steps:
+  #     - uses: actions/download-artifact@v8
+  #       with:
+  #         name: flashback-${{ needs.build.outputs.version }}
+  #         path: dist
+  #
+  #     - name: Verify hash
+  #       working-directory: dist
+  #       run: sha256sum -c ./*.sha256
+  #
+  #     - name: Create Release
+  #       uses: ncipollo/release-action@v1.21.0
+  #       with:
+  #         artifacts: dist/*
+  #         artifactErrorsFailBuild: true
+  #         tag: ${{ needs.increment_version.outputs.tag }}
+  #         makeLatest: true
+  #         generateReleaseNotes: true
+
+  # The only job branch protection needs to require: it passes when every job
+  # above passed (Increment Version is skipped on PRs).
+  check:
+    runs-on: ubuntu-latest
+    if: always()
+
+    needs: [lint, test, build, increment_version]
+
+    timeout-minutes: 1
+
+    steps:
+      - uses: re-actors/alls-green@release/v1
+        with:
+          allowed-skips: increment_version
+          jobs: ${{ toJSON(needs) }}
