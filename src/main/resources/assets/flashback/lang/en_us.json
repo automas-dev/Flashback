@@ -218,6 +218,7 @@
   "flashback.menu.file.export_queue": "Export Queue (%d)",
   "flashback.menu.file.save_as": "Save As...",
   "flashback.menu.file.save_copy_as": "Save Copy As...",
+  "flashback.menu.view": "View",
   "flashback.save_as.saving": "Saving replay...",
   "flashback.save_as.saved": "Saved replay as %s",
   "flashback.save_as.failed": "Unable to save replay: %s",

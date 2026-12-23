@@ -131,25 +131,25 @@ public class MainMenuBar {
             PreferencesWindow.open();
         }
 
-        ImGui.separator();
-
-        if (ImGui.menuItem(I18n.get("flashback.player_list") + "##PlayerList")) {
-            WindowType.PLAYER_LIST.toggle();
-        }
-        if (ImGui.menuItem(I18n.get("flashback.movement") + "##Movement")) {
-            WindowType.MOVEMENT.toggle();
-        }
-        if (ImGui.menuItem(I18n.get("flashback.render_filter") + "##RenderFilter")) {
-            WindowType.RENDER_FILTER.toggle();
-        }
-        if (ImGui.menuItem(I18n.get("flashback.keybinds") + "##Keybinds")) {
-            WindowType.KEYBINDS.toggle();
+        if (ImGui.beginMenu(I18n.get("flashback.menu.view") + "##View")) {
+            renderWindowToggle(WindowType.PLAYER_LIST, "flashback.player_list", "PlayerList");
+            renderWindowToggle(WindowType.MOVEMENT, "flashback.movement", "Movement");
+            renderWindowToggle(WindowType.RENDER_FILTER, "flashback.render_filter", "RenderFilter");
+            renderWindowToggle(WindowType.KEYBINDS, "flashback.keybinds", "Keybinds");
+            ImGui.endMenu();
         }
 
         ImGui.separator();
 
         if (ImGui.menuItem(I18n.get("flashback.hide_replay_ui") + "##HideReplayUI")) {
             Minecraft.getInstance().gui.hud.toggle();
+        }
+    }
+
+    private static void renderWindowToggle(WindowType windowType, String translationKey, String id) {
+        // Shows a check mark while the window is open, clicking toggles it
+        if (ImGui.menuItem(I18n.get(translationKey) + "##" + id, windowType.isOpen())) {
+            windowType.toggle();
         }
     }
 
