@@ -274,7 +274,7 @@ public class StartExportWindow {
             }
             ImGui.sameLine();
             if (ImGui.button(I18n.get("flashback.add_to_queue"), buttonSize, ReplayUI.scaleUi(25)) && !isFullscreen) {
-                jobName.set(I18n.get("flashback.job_n", ExportJobQueue.count()+1));
+                jobName.set(defaultJobName());
                 ImGui.openPopup("QueuedJobName");
             }
             if (isFullscreen) ImGui.endDisabled();
@@ -312,6 +312,20 @@ public class StartExportWindow {
 
             ImGuiHelper.endPopupModalCloseable();
         }
+    }
+
+    /**
+     * Each replay has its own queue, numbered from 1, and the job name is the default file name.
+     * The replay's name keeps jobs from different replays from getting the same file.
+     */
+    private static String defaultJobName() {
+        String job = I18n.get("flashback.job_n", ExportJobQueue.count()+1);
+        ReplayServer replayServer = Flashback.getReplayServer();
+        String replayName = replayServer == null ? null : replayServer.getMetadata().name;
+        if (replayName == null || replayName.isBlank()) {
+            return job;
+        }
+        return replayName.trim() + " " + job;
     }
 
     private static ExportPresets presets(FlashbackConfigV1 config) {
