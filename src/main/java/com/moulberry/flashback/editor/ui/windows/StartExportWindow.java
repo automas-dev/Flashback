@@ -21,7 +21,6 @@ import com.moulberry.flashback.exporting.ExportSettings;
 import com.moulberry.flashback.playback.ReplayServer;
 import com.moulberry.flashback.utils.AsyncFileDialogs;
 import imgui.moulberry90.ImGui;
-import imgui.moulberry90.flag.ImGuiCol;
 import imgui.moulberry90.flag.ImGuiWindowFlags;
 import imgui.moulberry90.type.ImString;
 import net.fabricmc.loader.api.FabricLoader;
@@ -52,9 +51,9 @@ public class StartExportWindow {
     private static VideoContainer[] supportedContainers = null;
     private static VideoContainer[] supportedContainersWithTransparency = null;
 
-    private static final ImString bitrate = ImGuiHelper.createResizableImString("20m");
+    private static final ImString bitrate = ImGuiHelper.createResizableImString(ExportPreset.DEFAULT_BITRATE);
     private static final ImString jobName = ImGuiHelper.createResizableImString("");
-    private static final ImString pngSequenceFormat = ImGuiHelper.createResizableImString("%04d");
+    private static final ImString pngSequenceFormat = ImGuiHelper.createResizableImString(ExportPreset.DEFAULT_PNG_SEQUENCE_FORMAT);
     private static final ImString presetName = ImGuiHelper.createResizableImString("");
     private static @Nullable String selectedPreset = null;
 
@@ -296,7 +295,7 @@ public class StartExportWindow {
                 if (isFullscreen) ImGui.endDisabled();
                 ImGui.sameLine();
                 String jobNameString = ImGuiHelper.getString(jobName);
-                boolean canSavePreset = !jobNameString.isBlank() && !isReservedPresetName(jobNameString);
+                boolean canSavePreset = canSavePresetAs(jobNameString);
                 if (!canSavePreset) ImGui.beginDisabled();
                 if (ImGui.button(I18n.get("flashback.save_as_preset")) && canSavePreset) {
                     savePreset(jobNameString, config);
@@ -388,14 +387,13 @@ public class StartExportWindow {
 
             String name = ImGuiHelper.getString(presetName);
             boolean reserved = isReservedPresetName(name);
-            int hintColour = ImGui.getColorU32(ImGuiCol.TextDisabled);
             if (reserved) {
-                ImGui.textColored(hintColour, I18n.get("flashback.export_preset_reserved"));
+                ImGui.textDisabled(I18n.get("flashback.export_preset_reserved"));
             } else if (presets.contains(name)) {
-                ImGui.textColored(hintColour, I18n.get("flashback.export_preset_overwrite"));
+                ImGui.textDisabled(I18n.get("flashback.export_preset_overwrite"));
             }
 
-            boolean canSave = !name.isBlank() && !reserved;
+            boolean canSave = canSavePresetAs(name);
             if (!canSave) ImGui.beginDisabled();
             if ((ImGui.button(I18n.get("flashback.save_preset")) || ReplayUI.consumeConfirm()) && canSave) {
                 savePreset(name, config);
@@ -410,6 +408,10 @@ public class StartExportWindow {
         }
     }
 
+    private static boolean canSavePresetAs(String name) {
+        return !name.isBlank() && !isReservedPresetName(name);
+    }
+
     private static boolean isReservedPresetName(String name) {
         return ExportPresets.isReservedName(name)
             || name.trim().equalsIgnoreCase(I18n.get("flashback.export_preset_default"));
@@ -417,9 +419,8 @@ public class StartExportWindow {
 
     private static void loadDefaultPreset(FlashbackConfigV1 config) {
         config.internalExport = ExportPreset.defaults(config.internalExport.defaultExportPath, config.forceDefaultExportSettings);
-        ExportPreset defaults = new ExportPreset();
-        bitrate.set(defaults.bitrate);
-        pngSequenceFormat.set(defaults.pngSequenceFormat);
+        bitrate.set(ExportPreset.DEFAULT_BITRATE);
+        pngSequenceFormat.set(ExportPreset.DEFAULT_PNG_SEQUENCE_FORMAT);
         selectedPreset = ExportPresets.DEFAULT_NAME;
         config.delayedSaveToDefaultFolder();
     }

@@ -48,7 +48,7 @@ class ExportJobQueueTest {
         assertEquals("b", nextName());
         assertNull(nextName());
 
-        assertFalse(ExportJobQueue.drainingQueue);
+        assertFalse(ExportJobQueue.isRunning());
         assertEquals(2, ExportJobQueue.count());
     }
 
@@ -78,7 +78,7 @@ class ExportJobQueueTest {
     @Test
     void startAllOnEmptyQueueDoesNothing() {
         ExportJobQueue.startAll();
-        assertFalse(ExportJobQueue.drainingQueue);
+        assertFalse(ExportJobQueue.isRunning());
         assertNull(nextName());
     }
 
@@ -124,7 +124,7 @@ class ExportJobQueueTest {
         ExportJobQueue.startAll();
         ExportJobQueue.clear();
         assertTrue(ExportJobQueue.queuedJobs.isEmpty());
-        assertFalse(ExportJobQueue.drainingQueue);
+        assertFalse(ExportJobQueue.isRunning());
     }
 
     @Test
@@ -138,12 +138,12 @@ class ExportJobQueueTest {
         // Staying in the same replay keeps the queue running
         ExportJobQueue.useReplay(replayA);
         assertEquals(1, ExportJobQueue.count());
-        assertTrue(ExportJobQueue.drainingQueue);
+        assertTrue(ExportJobQueue.isRunning());
 
         // Another replay shows its own queue and stops the run
         ExportJobQueue.useReplay(replayB);
         assertEquals(0, ExportJobQueue.count());
-        assertFalse(ExportJobQueue.drainingQueue);
+        assertFalse(ExportJobQueue.isRunning());
         ExportJobQueue.queuedJobs.add(job("b"));
 
         // Going back shows the first replay's jobs again

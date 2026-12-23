@@ -23,7 +23,7 @@ public class ExportJobQueue {
      * The open replay's queue.
      */
     public static List<ExportSettings> queuedJobs = new ArrayList<>();
-    public static boolean drainingQueue = false;
+    private static boolean drainingQueue = false;
 
     // Index of the next job to start while running the whole queue
     private static int nextJobIndex = 0;
@@ -36,11 +36,22 @@ public class ExportJobQueue {
      */
     public static void useReplay(UUID replay) {
         if (!replay.equals(replayIdentifier)) {
+            // Don't keep an entry for every replay opened, only for those with queued jobs
+            if (replayIdentifier != null && queuedJobs.isEmpty()) {
+                queuesByReplay.remove(replayIdentifier);
+            }
             drainingQueue = false;
             nextJobIndex = 0;
             replayIdentifier = replay;
             queuedJobs = queuesByReplay.computeIfAbsent(replay, id -> new ArrayList<>());
         }
+    }
+
+    /**
+     * @return whether the whole queue is being run
+     */
+    public static boolean isRunning() {
+        return drainingQueue;
     }
 
     public static int count() {

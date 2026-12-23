@@ -4,7 +4,6 @@ import com.moulberry.flashback.FlashbackGson;
 import com.moulberry.flashback.combo_options.AudioCodec;
 import com.moulberry.flashback.combo_options.ExportProjection;
 
-
 /**
  * A named snapshot of the export window's settings, saved in the config so it can be loaded again
  * later. Holds the export window's settings plus the two that only live in the window. It never
@@ -12,13 +11,14 @@ import com.moulberry.flashback.combo_options.ExportProjection;
  */
 public class ExportPreset extends FlashbackConfigV1.SubcategoryInternalExport {
 
-    public String bitrate = "20m";
-    public String pngSequenceFormat = "%04d";
+    public static final String DEFAULT_BITRATE = "20m";
+    public static final String DEFAULT_PNG_SEQUENCE_FORMAT = "%04d";
+
+    public String bitrate = DEFAULT_BITRATE;
+    public String pngSequenceFormat = DEFAULT_PNG_SEQUENCE_FORMAT;
 
     public static ExportPreset capture(FlashbackConfigV1.SubcategoryInternalExport from, String bitrate, String pngSequenceFormat) {
-        // A Gson round trip copies every setting, so new settings are picked up without changes here
-        ExportPreset preset = FlashbackGson.COMPRESSED.fromJson(
-            FlashbackGson.COMPRESSED.toJsonTree(from, FlashbackConfigV1.SubcategoryInternalExport.class), ExportPreset.class);
+        ExportPreset preset = copyAs(from, ExportPreset.class);
         preset.defaultExportPath = null;
         preset.bitrate = bitrate;
         preset.pngSequenceFormat = pngSequenceFormat;
@@ -30,9 +30,7 @@ public class ExportPreset extends FlashbackConfigV1.SubcategoryInternalExport {
      * or malformed values (from hand-edited configs) are replaced with the defaults.
      */
     public FlashbackConfigV1.SubcategoryInternalExport toSettings(String outputFolder) {
-        FlashbackConfigV1.SubcategoryInternalExport settings = FlashbackGson.COMPRESSED.fromJson(
-            FlashbackGson.COMPRESSED.toJsonTree(this, FlashbackConfigV1.SubcategoryInternalExport.class),
-            FlashbackConfigV1.SubcategoryInternalExport.class);
+        FlashbackConfigV1.SubcategoryInternalExport settings = copyAs(this, FlashbackConfigV1.SubcategoryInternalExport.class);
         settings.defaultExportPath = outputFolder;
         sanitize(settings);
         return settings;
@@ -49,6 +47,15 @@ public class ExportPreset extends FlashbackConfigV1.SubcategoryInternalExport {
             forced.apply(settings);
         }
         return settings;
+    }
+
+    /**
+     * Copies the export window settings into a new object of the type. A Gson round trip copies every
+     * setting, so new settings are picked up without changes here.
+     */
+    private static <T> T copyAs(FlashbackConfigV1.SubcategoryInternalExport from, Class<T> type) {
+        return FlashbackGson.COMPRESSED.fromJson(
+            FlashbackGson.COMPRESSED.toJsonTree(from, FlashbackConfigV1.SubcategoryInternalExport.class), type);
     }
 
     private static void sanitize(FlashbackConfigV1.SubcategoryInternalExport settings) {
