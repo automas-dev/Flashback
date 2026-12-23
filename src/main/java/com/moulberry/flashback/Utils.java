@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.PlainTextContents;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -217,35 +218,47 @@ public class Utils {
 
     public static int exportSequenceCount = 1;
     public static String resolveFilenameTemplate(String template) {
-        LocalDateTime dateTime = LocalDateTime.now();
-        dateTime = dateTime.withNano(0);
-        String date = dateTime.toLocalDate().toString();
-        String time = dateTime.toLocalTime().toString();
+        return resolveFilenameTemplate(template, null);
+    }
 
+    /**
+     * @param sceneName the name to use for %scene%, or null to use the current scene
+     */
+    public static String resolveFilenameTemplate(String template, @Nullable String sceneName) {
         String replay = "unknown";
         ReplayServer replayServer = Flashback.getReplayServer();
         if (replayServer != null) {
             replay = replayServer.getMetadata().name;
         }
 
-        String sceneName = "unknown";
-        EditorState editorState = EditorStateManager.getCurrent();
-        if (editorState != null) {
-            long stamp = editorState.acquireRead();
-            try {
-                var scene = editorState.getCurrentScene(stamp);
-                sceneName = scene.name;
-            } finally {
-                editorState.release(stamp);
+        if (sceneName == null) {
+            sceneName = "unknown";
+            EditorState editorState = EditorStateManager.getCurrent();
+            if (editorState != null) {
+                long stamp = editorState.acquireRead();
+                try {
+                    var scene = editorState.getCurrentScene(stamp);
+                    sceneName = scene.name;
+                } finally {
+                    editorState.release(stamp);
+                }
             }
         }
+
+        return fillFilenameTemplate(template, LocalDateTime.now(), replay, sceneName, exportSequenceCount);
+    }
+
+    static String fillFilenameTemplate(String template, LocalDateTime dateTime, String replay, String sceneName, int sequence) {
+        dateTime = dateTime.withNano(0);
+        String date = dateTime.toLocalDate().toString();
+        String time = dateTime.toLocalTime().toString();
 
         return template
             .replace("%date%", date)
             .replace("%time%", time)
             .replace("%replay%", replay)
             .replace("%scene%", sceneName)
-            .replace("%seq%", ""+exportSequenceCount);
+            .replace("%seq%", ""+sequence);
     }
 
 }

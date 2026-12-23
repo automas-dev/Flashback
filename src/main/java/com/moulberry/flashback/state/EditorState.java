@@ -196,6 +196,38 @@ public class EditorState {
         return FlashbackGson.COMPRESSED.fromJson(serialized, EditorState.class);
     }
 
+    /**
+     * Copies this state with the scene at the given index made current, for exporting a scene other than the one
+     * being edited. Falls back to the current scene if the index is out of range
+     */
+    public EditorState copyWithScene(int sceneIndex) {
+        EditorState copy = this.copy();
+        if (sceneIndex >= 0 && sceneIndex < copy.scenes.size()) {
+            copy.sceneIndex = sceneIndex;
+        }
+        return copy;
+    }
+
+    public List<String> getSceneNames() {
+        long stamp = this.sceneLock.readLock();
+        try {
+            List<String> names = new ArrayList<>(this.scenes.size());
+            for (EditorScene scene : this.scenes) {
+                names.add(scene.name);
+            }
+            return names;
+        } finally {
+            this.sceneLock.unlock(stamp);
+        }
+    }
+
+    private EditorScene getSceneOrCurrent(int sceneIndex) {
+        if (sceneIndex >= 0 && sceneIndex < this.scenes.size()) {
+            return this.scenes.get(sceneIndex);
+        }
+        return this.scenes.get(this.sceneIndex);
+    }
+
     public EditorState copyWithoutKeyframes() {
         String serialized = this.lockAndSerialize();
         EditorState editorState = FlashbackGson.COMPRESSED.fromJson(serialized, EditorState.class);
@@ -407,9 +439,13 @@ public class EditorState {
     }
 
     public void setExportTicks(int start, int end, int totalTicks) {
+        this.setExportTicks(this.sceneIndex, start, end, totalTicks);
+    }
+
+    public void setExportTicks(int sceneIndex, int start, int end, int totalTicks) {
         long stamp = this.sceneLock.writeLock();
         try {
-            this.getCurrentScene(stamp).setExportTicks(start, end, totalTicks);
+            this.getSceneOrCurrent(sceneIndex).setExportTicks(start, end, totalTicks);
             this.markDirty();
         } finally {
             this.sceneLock.unlock(stamp);
@@ -419,12 +455,16 @@ public class EditorState {
     public record StartAndEnd(int start, int end){}
 
     public StartAndEnd getExportStartAndEnd() {
+        return this.getExportStartAndEnd(this.sceneIndex);
+    }
+
+    public StartAndEnd getExportStartAndEnd(int sceneIndex) {
         int start = -1;
         int end = -1;
 
         long stamp = this.sceneLock.readLock();
         try {
-            EditorScene scene = this.getCurrentScene(stamp);
+            EditorScene scene = this.getSceneOrCurrent(sceneIndex);
             if (scene != null && (scene.exportStartTicks >= 0 || scene.exportEndTicks >= 0)) {
                 if (scene.exportStartTicks >= 0) {
                     start = scene.exportStartTicks;
@@ -450,12 +490,16 @@ public class EditorState {
     }
 
     public StartAndEnd getFirstAndLastTicksInTracks() {
+        return this.getFirstAndLastTicksInTracks(this.sceneIndex);
+    }
+
+    public StartAndEnd getFirstAndLastTicksInTracks(int sceneIndex) {
         int start = -1;
         int end = -1;
 
         long stamp = this.sceneLock.readLock();
         try {
-            for (KeyframeTrack keyframeTrack : this.getCurrentScene(stamp).keyframeTracks) {
+            for (KeyframeTrack keyframeTrack : this.getSceneOrCurrent(sceneIndex).keyframeTracks) {
                 if (!keyframeTrack.enabled || keyframeTrack.keyframesByTick.isEmpty()) {
                     continue;
                 }
