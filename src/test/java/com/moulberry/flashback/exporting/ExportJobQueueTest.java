@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,13 +45,10 @@ class ExportJobQueueTest {
 
         ExportJobQueue.startAll();
         assertEquals("a", nextName());
-        assertEquals(0, ExportJobQueue.runningJobIndex());
         assertEquals("b", nextName());
-        assertEquals(1, ExportJobQueue.runningJobIndex());
         assertNull(nextName());
 
         assertFalse(ExportJobQueue.drainingQueue);
-        assertEquals(-1, ExportJobQueue.runningJobIndex());
         assertEquals(2, ExportJobQueue.count());
     }
 
@@ -127,6 +125,36 @@ class ExportJobQueueTest {
         ExportJobQueue.clear();
         assertTrue(ExportJobQueue.queuedJobs.isEmpty());
         assertFalse(ExportJobQueue.drainingQueue);
+    }
+
+    @Test
+    void eachReplayHasItsOwnQueue() {
+        UUID replayA = UUID.randomUUID();
+        UUID replayB = UUID.randomUUID();
+        ExportJobQueue.useReplay(replayA);
+        ExportJobQueue.queuedJobs.add(job("a"));
+        ExportJobQueue.startAll();
+
+        // Staying in the same replay keeps the queue running
+        ExportJobQueue.useReplay(replayA);
+        assertEquals(1, ExportJobQueue.count());
+        assertTrue(ExportJobQueue.drainingQueue);
+
+        // Another replay shows its own queue and stops the run
+        ExportJobQueue.useReplay(replayB);
+        assertEquals(0, ExportJobQueue.count());
+        assertFalse(ExportJobQueue.drainingQueue);
+        ExportJobQueue.queuedJobs.add(job("b"));
+
+        // Going back shows the first replay's jobs again
+        ExportJobQueue.useReplay(replayA);
+        assertEquals(1, ExportJobQueue.count());
+        ExportJobQueue.startAll();
+        assertEquals("a", nextName());
+        assertNull(nextName());
+
+        ExportJobQueue.useReplay(replayB);
+        assertEquals("b", ExportJobQueue.queuedJobs.getFirst().name());
     }
 
     @Test

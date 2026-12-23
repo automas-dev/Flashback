@@ -64,8 +64,7 @@ class ExportPresetTest {
         FlashbackConfigV1.SubcategoryInternalExport original = customSettings();
         ExportPreset preset = ExportPreset.capture(original, "50m", "frame_%05d");
 
-        FlashbackConfigV1.SubcategoryInternalExport target = new FlashbackConfigV1.SubcategoryInternalExport();
-        preset.applyTo(target);
+        FlashbackConfigV1.SubcategoryInternalExport target = preset.toSettings(null);
 
         assertSameSettings(original, target);
         assertEquals("50m", preset.bitrate);
@@ -73,14 +72,12 @@ class ExportPresetTest {
     }
 
     @Test
-    void applyLeavesOutputFolderAlone() {
+    void presetHoldsNoOutputFolder() {
         ExportPreset preset = ExportPreset.capture(customSettings(), "20m", "%04d");
-        FlashbackConfigV1.SubcategoryInternalExport target = new FlashbackConfigV1.SubcategoryInternalExport();
-        target.defaultExportPath = "/somewhere/else";
+        assertNull(preset.defaultExportPath);
+        assertFalse(FlashbackGson.PRETTY.toJson(preset).contains("defaultExportPath"));
 
-        preset.applyTo(target);
-
-        assertEquals("/somewhere/else", target.defaultExportPath);
+        assertEquals("/somewhere/else", preset.toSettings("/somewhere/else").defaultExportPath);
     }
 
     @Test
@@ -93,8 +90,7 @@ class ExportPresetTest {
         original.resolution[0] = 100;
         assertEquals(3840, preset.resolution[0]);
 
-        FlashbackConfigV1.SubcategoryInternalExport target = new FlashbackConfigV1.SubcategoryInternalExport();
-        preset.applyTo(target);
+        FlashbackConfigV1.SubcategoryInternalExport target = preset.toSettings(null);
         target.resolution[0] = 200;
         target.framerate[0] = 1;
         target.orthographicZoom[0] = 9;
@@ -104,19 +100,20 @@ class ExportPresetTest {
     }
 
     @Test
-    void applySkipsMissingAndMalformedValues() {
+    void missingAndMalformedValuesBecomeDefaults() {
         ExportPreset preset = FlashbackGson.PRETTY.fromJson("""
-            {"resolution": [1, 2, 3], "framerate": null, "container": null, "projection": null, "audioCodec": null}
+            {"resolution": [1, 2, 3], "framerate": null, "orthographicZoom": null, "container": null,
+             "projection": null, "audioCodec": null}
             """, ExportPreset.class);
 
-        FlashbackConfigV1.SubcategoryInternalExport target = customSettings();
-        preset.applyTo(target);
+        FlashbackConfigV1.SubcategoryInternalExport target = preset.toSettings(null);
 
-        assertArrayEquals(new int[]{3840, 2160}, target.resolution);
-        assertArrayEquals(new float[]{30}, target.framerate);
-        assertEquals(VideoContainer.MKV, target.container);
-        assertEquals(ExportProjection.ORTHOGRAPHIC, target.projection);
-        assertEquals(AudioCodec.OPUS, target.audioCodec);
+        assertArrayEquals(new int[]{1920, 1080}, target.resolution);
+        assertArrayEquals(new float[]{60}, target.framerate);
+        assertArrayEquals(new float[]{1.0f}, target.orthographicZoom);
+        assertNull(target.container);
+        assertEquals(ExportProjection.PERSPECTIVE, target.projection);
+        assertEquals(AudioCodec.AAC, target.audioCodec);
     }
 
     @Test
@@ -129,19 +126,17 @@ class ExportPresetTest {
         FlashbackConfigV1 loaded = FlashbackGson.PRETTY.fromJson(json, FlashbackConfigV1.class);
 
         assertArrayEquals(new String[]{"4K", "1080p"}, loaded.exportPresets.names());
-        FlashbackConfigV1.SubcategoryInternalExport target = new FlashbackConfigV1.SubcategoryInternalExport();
-        loaded.exportPresets.get("4K").applyTo(target);
-        assertSameSettings(customSettings(), target);
+        assertSameSettings(customSettings(), loaded.exportPresets.get("4K").toSettings(null));
         assertEquals("80m", loaded.exportPresets.get("4K").bitrate);
     }
 
     @Test
     void oldConfigWithoutPresetsLoadsEmpty() {
         FlashbackConfigV1 loaded = FlashbackGson.PRETTY.fromJson("{\"configVersion\": 1}", FlashbackConfigV1.class);
-        assertTrue(loaded.exportPresets.isEmpty());
+        assertEquals(0, loaded.exportPresets.names().length);
 
         ExportPresets nullMap = FlashbackGson.PRETTY.fromJson("{\"presets\": null}", ExportPresets.class);
-        assertTrue(nullMap.isEmpty());
+        assertEquals(0, nullMap.names().length);
         assertEquals("a", nullMap.save("a", new ExportPreset()));
     }
 
@@ -165,7 +160,7 @@ class ExportPresetTest {
         ExportPresets presets = new ExportPresets();
         assertNull(presets.save("   ", new ExportPreset()));
         assertNull(presets.save(null, new ExportPreset()));
-        assertTrue(presets.isEmpty());
+        assertEquals(0, presets.names().length);
         assertFalse(presets.contains(null));
         assertNull(presets.get(null));
     }
@@ -185,9 +180,8 @@ class ExportPresetTest {
     }
 
     @Test
-    void applyDefaultsRestoresFreshSettingsButKeepsOutputFolder() {
-        FlashbackConfigV1.SubcategoryInternalExport target = customSettings();
-        ExportPreset.applyDefaults(target, null);
+    void defaultsAreFreshSettingsWithOutputFolder() {
+        FlashbackConfigV1.SubcategoryInternalExport target = ExportPreset.defaults("/exports", null);
 
         FlashbackConfigV1.SubcategoryInternalExport fresh = new FlashbackConfigV1.SubcategoryInternalExport();
         assertSameSettings(fresh, target);
@@ -202,8 +196,7 @@ class ExportPresetTest {
         forced.resolution = new int[]{1280, 720};
         forced.container = VideoContainer.WEBM;
 
-        FlashbackConfigV1.SubcategoryInternalExport target = customSettings();
-        ExportPreset.applyDefaults(target, forced);
+        FlashbackConfigV1.SubcategoryInternalExport target = ExportPreset.defaults("/exports", forced);
 
         assertArrayEquals(new int[]{1280, 720}, target.resolution);
         assertEquals(VideoContainer.WEBM, target.container);
@@ -218,7 +211,7 @@ class ExportPresetTest {
         assertFalse(ExportPresets.isReservedName(null));
         assertNull(presets.save("Default", new ExportPreset()));
         assertNull(presets.save(" DEFAULT", new ExportPreset()));
-        assertTrue(presets.isEmpty());
+        assertEquals(0, presets.names().length);
     }
 
 

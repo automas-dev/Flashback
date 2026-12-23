@@ -62,9 +62,7 @@ public class ExportQueueWindow {
                     }
 
                     if (startJob >= 0 && canStartJob) {
-                        // The job stays queued, so it gets its own copy of the editor state
-                        ExportSettings settings = ExportJobQueue.queuedJobs.get(startJob);
-                        Flashback.EXPORT_JOB = new ExportJob(settings.withEditorStateCopy());
+                        Flashback.EXPORT_JOB = new ExportJob(ExportJobQueue.jobToRun(startJob));
                     } else if (removeJob >= 0 && canRemoveJob) {
                         ExportJobQueue.remove(removeJob);
                     }

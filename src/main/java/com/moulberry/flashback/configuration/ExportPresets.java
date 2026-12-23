@@ -52,14 +52,10 @@ public class ExportPresets {
         return this.map().keySet().toArray(new String[0]);
     }
 
-    public boolean isEmpty() {
-        return this.map().isEmpty();
-    }
-
     private Map<String, ExportPreset> map() {
-        // Gson may deserialize a missing or null map, or one that doesn't keep insertion order
-        if (!(this.presets instanceof LinkedHashMap)) {
-            this.presets = this.presets == null ? new LinkedHashMap<>() : new LinkedHashMap<>(this.presets);
+        // A hand-edited config can have "presets": null. Gson's own maps keep insertion order too
+        if (this.presets == null) {
+            this.presets = new LinkedHashMap<>();
         }
         return this.presets;
     }

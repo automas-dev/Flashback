@@ -3,19 +3,45 @@ package com.moulberry.flashback.exporting;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Export jobs waiting to be run. Jobs stay in the queue after they run, so the same set of shots
  * can be exported again later. They only leave the queue when removed.
+ * <p>
+ * Each replay has its own queue, kept until the game closes: jobs hold their replay's editor state,
+ * so they can't run in another replay.
  */
 public class ExportJobQueue {
 
+    private static final Map<UUID, List<ExportSettings>> queuesByReplay = new HashMap<>();
+
+    /**
+     * The open replay's queue.
+     */
     public static List<ExportSettings> queuedJobs = new ArrayList<>();
     public static boolean drainingQueue = false;
 
     // Index of the next job to start while running the whole queue
     private static int nextJobIndex = 0;
+
+    private static @Nullable UUID replayIdentifier = null;
+
+    /**
+     * Called with the open replay. Switches to that replay's queue, stopping any run of another
+     * replay's queue.
+     */
+    public static void useReplay(UUID replay) {
+        if (!replay.equals(replayIdentifier)) {
+            drainingQueue = false;
+            nextJobIndex = 0;
+            replayIdentifier = replay;
+            queuedJobs = queuesByReplay.computeIfAbsent(replay, id -> new ArrayList<>());
+        }
+    }
 
     public static int count() {
         return queuedJobs.size();
@@ -44,18 +70,19 @@ public class ExportJobQueue {
         if (!drainingQueue) {
             return null;
         }
-        if (nextJobIndex < 0 || nextJobIndex >= queuedJobs.size()) {
+        if (nextJobIndex >= queuedJobs.size()) {
             drainingQueue = false;
             return null;
         }
-        return queuedJobs.get(nextJobIndex++);
+        return jobToRun(nextJobIndex++);
     }
 
     /**
-     * @return the index of the job that is running or about to run, or -1 if the queue isn't running
+     * Returns the settings to run the job at the index with. Jobs stay queued to be run again, so
+     * each run gets its own copy of the editor state, which exporting changes.
      */
-    public static int runningJobIndex() {
-        return drainingQueue ? nextJobIndex - 1 : -1;
+    public static ExportSettings jobToRun(int index) {
+        return queuedJobs.get(index).withEditorStateCopy();
     }
 
     public static void remove(int index) {

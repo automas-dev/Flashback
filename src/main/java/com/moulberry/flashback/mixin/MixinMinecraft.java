@@ -307,11 +307,14 @@ public abstract class MixinMinecraft extends ReentrantBlockableEventLoop<Runnabl
 
     @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runAllTasks()V", shift = At.Shift.AFTER))
     public void runTick_runAllTasks(boolean runTick, CallbackInfo ci) {
-        if (ExportJobQueue.drainingQueue && Flashback.EXPORT_JOB == null) {
+        ReplayServer queueReplayServer = Flashback.getReplayServer();
+        if (queueReplayServer != null) {
+            ExportJobQueue.useReplay(queueReplayServer.getMetadata().replayIdentifier);
+        }
+        if (Flashback.EXPORT_JOB == null) {
             ExportSettings nextJob = ExportJobQueue.takeNextJob();
             if (nextJob != null) {
-                // Queued jobs are kept to be run again, so each run gets its own copy of the editor state
-                Flashback.EXPORT_JOB = new ExportJob(nextJob.withEditorStateCopy());
+                Flashback.EXPORT_JOB = new ExportJob(nextJob);
             }
         }
 
