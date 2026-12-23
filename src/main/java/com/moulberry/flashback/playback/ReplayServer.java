@@ -181,7 +181,7 @@ public class ReplayServer extends IntegratedServer {
 
     private Component shutdownReason = null;
     private FileSystem playbackFileSystem;
-    private volatile Path replayPath;
+    private final Path replayPath;
     private boolean initializedWithSnapshot = false;
 
     private final IgnoredCustomPayloads ignoredCustomPayloads = new IgnoredCustomPayloads();
@@ -217,14 +217,10 @@ public class ReplayServer extends IntegratedServer {
     }
 
     /**
-     * The replay file that is open. Changed by "Save As", while the replay is still read from the original file.
+     * The replay file that is open.
      */
     public Path getReplayPath() {
         return this.replayPath;
-    }
-
-    public void setReplayPath(Path replayPath) {
-        this.replayPath = replayPath;
     }
 
     public void updateRegistry(FeatureFlagSet featureFlagSet,

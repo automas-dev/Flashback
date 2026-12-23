@@ -13,21 +13,31 @@ import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.DoubleConsumer;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ReplayCopierTest {
 
     private static final UUID SOURCE_UUID = UUID.fromString("01234567-89ab-cdef-0123-456789abcdef");
     private static final byte[] CHUNK_BYTES = "chunk data".getBytes(StandardCharsets.UTF_8);
+
+    private static final DoubleConsumer NO_PROGRESS = fraction -> {};
 
     @TempDir
     Path folder;
@@ -96,13 +106,13 @@ class ReplayCopierTest {
 
         assertNull(ReplayCopier.validateFilename(this.folder, "free.zip"));
         assertNull(ReplayCopier.validateFilename(this.folder, "free"));
-        assertEquals("flashback.duplicate_replay.error.empty", ReplayCopier.validateFilename(this.folder, "  "));
-        assertEquals("flashback.duplicate_replay.error.empty", ReplayCopier.validateFilename(this.folder, ".zip"));
-        assertEquals("flashback.duplicate_replay.error.invalid", ReplayCopier.validateFilename(this.folder, "a/b.zip"));
-        assertEquals("flashback.duplicate_replay.error.invalid", ReplayCopier.validateFilename(this.folder, "a\\b.zip"));
-        assertEquals("flashback.duplicate_replay.error.invalid", ReplayCopier.validateFilename(this.folder, ".."));
-        assertEquals("flashback.duplicate_replay.error.exists", ReplayCopier.validateFilename(this.folder, "taken.zip"));
-        assertEquals("flashback.duplicate_replay.error.exists", ReplayCopier.validateFilename(this.folder, "taken"));
+        assertEquals("flashback.copy_replay.error.empty", ReplayCopier.validateFilename(this.folder, "  "));
+        assertEquals("flashback.copy_replay.error.empty", ReplayCopier.validateFilename(this.folder, ".zip"));
+        assertEquals("flashback.copy_replay.error.invalid", ReplayCopier.validateFilename(this.folder, "a/b.zip"));
+        assertEquals("flashback.copy_replay.error.invalid", ReplayCopier.validateFilename(this.folder, "a\\b.zip"));
+        assertEquals("flashback.copy_replay.error.invalid", ReplayCopier.validateFilename(this.folder, ".."));
+        assertEquals("flashback.copy_replay.error.exists", ReplayCopier.validateFilename(this.folder, "taken.zip"));
+        assertEquals("flashback.copy_replay.error.exists", ReplayCopier.validateFilename(this.folder, "taken"));
     }
 
     @Test
@@ -110,18 +120,25 @@ class ReplayCopierTest {
         Path source = this.createReplay("source.zip");
         Path target = this.folder.resolve("copy.zip");
 
-        ReplayCopier.CopyResult result = ReplayCopier.copy(source, target, null, false);
+        List<Double> progress = new ArrayList<>();
+        ReplayCopier.CopyResult result = ReplayCopier.copy(source, target, null, progress::add);
 
         assertEquals(SOURCE_UUID, result.sourceIdentifier());
-        assertNotEquals(SOURCE_UUID, result.copyMetadata().replayIdentifier);
-        assertEquals("Original", result.copyMetadata().name);
+        assertNotEquals(SOURCE_UUID, result.copyIdentifier());
 
         JsonObject copyMetadata = readMetadata(target);
-        assertEquals(result.copyMetadata().replayIdentifier.toString(), copyMetadata.get("uuid").getAsString());
+        assertEquals(result.copyIdentifier().toString(), copyMetadata.get("uuid").getAsString());
         assertEquals("Original", copyMetadata.get("name").getAsString());
         // Fields that FlashbackMeta doesn't know about are kept
         assertEquals("kept", copyMetadata.get("unknown_field").getAsString());
         assertArrayEquals(CHUNK_BYTES, readEntry(target, "/c0.flashback"));
+
+        // Progress goes up to 1
+        assertFalse(progress.isEmpty());
+        assertEquals(1.0, progress.getLast());
+        for (int i = 1; i < progress.size(); i++) {
+            assertTrue(progress.get(i) >= progress.get(i - 1));
+        }
 
         // The source is unchanged
         assertEquals(SOURCE_UUID.toString(), readMetadata(source).get("uuid").getAsString());
@@ -137,9 +154,8 @@ class ReplayCopierTest {
         Path source = this.createReplay("source.zip");
         Path target = this.folder.resolve("copy.zip");
 
-        ReplayCopier.CopyResult result = ReplayCopier.copy(source, target, "Renamed", false);
+        ReplayCopier.copy(source, target, "Renamed", NO_PROGRESS);
 
-        assertEquals("Renamed", result.copyMetadata().name);
         assertEquals("Renamed", readMetadata(target).get("name").getAsString());
         assertEquals("Original", readMetadata(source).get("name").getAsString());
     }
@@ -149,29 +165,59 @@ class ReplayCopierTest {
         Path source = this.createReplay("source.zip");
         Path target = this.folder.resolve("sub").resolve("copy.zip");
 
-        ReplayCopier.copy(source, target, null, false);
+        ReplayCopier.copy(source, target, null, NO_PROGRESS);
 
         assertArrayEquals(CHUNK_BYTES, readEntry(target, "/c0.flashback"));
     }
 
     @Test
-    void copyOverExistingFileOnlyWhenAllowed() throws IOException {
+    void copyOfReplayWrittenWithZipOutputStream() throws IOException {
+        // Like ReplayExporter, which streams entries and so writes data descriptors
+        Path source = this.folder.resolve("streamed.zip");
+        JsonObject metadata = createMetadata();
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(source))) {
+            out.putNextEntry(new ZipEntry("metadata.json"));
+            out.write(FlashbackGson.PRETTY.toJson(metadata).getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+            out.putNextEntry(new ZipEntry("c0.flashback"));
+            out.write(CHUNK_BYTES);
+            out.closeEntry();
+        }
+        Path target = this.folder.resolve("copy.zip");
+
+        ReplayCopier.CopyResult result = ReplayCopier.copy(source, target, null, NO_PROGRESS);
+
+        assertEquals(result.copyIdentifier().toString(), readMetadata(target).get("uuid").getAsString());
+        assertArrayEquals(CHUNK_BYTES, readEntry(target, "/c0.flashback"));
+    }
+
+    @Test
+    void copyHasDefaultPermissions() throws IOException {
+        Path source = this.createReplay("source.zip");
+        Path target = this.folder.resolve("copy.zip");
+        Path plainFile = Files.createFile(this.folder.resolve("plain.txt"));
+        assumeTrue(Files.getFileAttributeView(plainFile, PosixFileAttributeView.class) != null);
+
+        ReplayCopier.copy(source, target, null, NO_PROGRESS);
+
+        assertEquals(Files.getPosixFilePermissions(plainFile), Files.getPosixFilePermissions(target));
+    }
+
+    @Test
+    void copyRefusesExistingFile() throws IOException {
         Path source = this.createReplay("source.zip");
         Path target = this.folder.resolve("copy.zip");
         Files.writeString(target, "existing");
 
-        assertThrows(IOException.class, () -> ReplayCopier.copy(source, target, null, false));
+        assertThrows(IOException.class, () -> ReplayCopier.copy(source, target, null, NO_PROGRESS));
         assertEquals("existing", Files.readString(target));
-
-        ReplayCopier.copy(source, target, null, true);
-        assertArrayEquals(CHUNK_BYTES, readEntry(target, "/c0.flashback"));
     }
 
     @Test
     void copyOntoItselfFails() throws IOException {
         Path source = this.createReplay("source.zip");
 
-        assertThrows(IOException.class, () -> ReplayCopier.copy(source, source, null, true));
+        assertThrows(IOException.class, () -> ReplayCopier.copy(source, source, null, NO_PROGRESS));
         assertEquals(SOURCE_UUID.toString(), readMetadata(source).get("uuid").getAsString());
     }
 
@@ -183,21 +229,25 @@ class ReplayCopierTest {
         }
         Path target = this.folder.resolve("copy.zip");
 
-        assertThrows(IOException.class, () -> ReplayCopier.copy(source, target, null, false));
+        assertThrows(IOException.class, () -> ReplayCopier.copy(source, target, null, NO_PROGRESS));
 
         try (Stream<Path> files = Files.list(this.folder)) {
             assertEquals(List.of("invalid.zip"), files.map(path -> path.getFileName().toString()).toList());
         }
     }
 
-    private Path createReplay(String fileName) throws IOException {
-        Path path = this.folder.resolve(fileName);
-
+    private static JsonObject createMetadata() {
         JsonObject metadata = new JsonObject();
         metadata.addProperty("uuid", SOURCE_UUID.toString());
         metadata.addProperty("name", "Original");
         metadata.addProperty("unknown_field", "kept");
         metadata.add("chunks", new JsonObject());
+        return metadata;
+    }
+
+    private Path createReplay(String fileName) throws IOException {
+        Path path = this.folder.resolve(fileName);
+        JsonObject metadata = createMetadata();
 
         try (FileSystem fileSystem = FileSystems.newFileSystem(path, Map.of("create", "true"))) {
             Files.writeString(fileSystem.getPath("/metadata.json"), FlashbackGson.PRETTY.toJson(metadata));
