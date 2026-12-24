@@ -584,11 +584,15 @@ public class ReplayUI {
 
         WorkspaceManager.applyPending();
 
+        // If an item is active (e.g. a text box or a drag), ImGui uses Escape to deactivate it, so that
+        // press shouldn't also cancel/close the dialog. Check before newFrame(), which can already clear it
+        boolean wasAnyItemActive = ImGui.isAnyItemActive();
+
         imguiWindower.newFrame();
         ImGui.newFrame();
 
         confirmPressed = ImGui.isKeyPressed(ImGuiKey.Enter);
-        cancelPressed = ImGui.isKeyPressed(ImGuiKey.Escape);
+        cancelPressed = ImGui.isKeyPressed(ImGuiKey.Escape, false) && !wasAnyItemActive;
 
         hasAnyPopupOpen = ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopup);
 

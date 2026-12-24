@@ -9,6 +9,7 @@ import imgui.moulberry90.flag.ImGuiComboFlags;
 import imgui.moulberry90.flag.ImGuiHoveredFlags;
 import imgui.moulberry90.flag.ImGuiKey;
 import imgui.moulberry90.flag.ImGuiMouseButton;
+import imgui.moulberry90.flag.ImGuiPopupFlags;
 import imgui.moulberry90.flag.ImGuiWindowFlags;
 import imgui.moulberry90.type.ImBoolean;
 import imgui.moulberry90.type.ImFloat;
@@ -25,6 +26,8 @@ public class ImGuiHelper {
 
     private static boolean closeableModalOnTopLast = false;
     private static boolean closeableModalOnTop = false;
+    private static boolean closeableModalChildPopupOpenLast = false;
+    private static boolean closeableModalChildPopupOpen = false;
 
     private static boolean handledFocusNext = false;
     private static boolean focusNext = false;
@@ -33,6 +36,8 @@ public class ImGuiHelper {
 
     public static void endFrame() {
         closeableModalOnTopLast = closeableModalOnTop;
+        closeableModalChildPopupOpenLast = closeableModalChildPopupOpen;
+        closeableModalChildPopupOpen = false;
 
         editingKeybindLastFrame = editingKeybindThisFrame;
         editingKeybindThisFrame = null;
@@ -232,9 +237,11 @@ public class ImGuiHelper {
     }
 
     public static void endPopupModalCloseable() {
-        if (closeableModalOnTop && closeableModalOnTopLast && ReplayUI.consumeCancel()) {
+        // Skip if a popup inside the modal (e.g. a combo dropdown) was open last frame: ImGui closed that instead
+        if (closeableModalOnTop && closeableModalOnTopLast && !closeableModalChildPopupOpenLast && ReplayUI.consumeCancel()) {
             ImGui.closeCurrentPopup();
         }
+        closeableModalChildPopupOpen |= ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId);
         ImGui.endPopup();
     }
 
