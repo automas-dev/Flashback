@@ -9,6 +9,7 @@ import com.moulberry.flashback.editor.ui.windows.ExportDoneWindow;
 import com.moulberry.flashback.editor.ui.windows.ExportQueueWindow;
 import com.moulberry.flashback.editor.ui.windows.ExportScreenshotWindow;
 import com.moulberry.flashback.editor.ui.windows.PreferencesWindow;
+import com.moulberry.flashback.editor.ui.windows.SaveWorkspaceWindow;
 import com.moulberry.flashback.editor.ui.windows.SelectedEntityPopup;
 import com.moulberry.flashback.editor.ui.windows.WindowType;
 import com.moulberry.flashback.ext.WindowExt;
@@ -581,6 +582,8 @@ public class ReplayUI {
             }
         }
 
+        WorkspaceManager.applyPending();
+
         // If an item is active (e.g. a text box or a drag), ImGui uses Escape to deactivate it, so that
         // press shouldn't also cancel/close the dialog. Check before newFrame(), which can already clear it
         boolean wasAnyItemActive = ImGui.isAnyItemActive();
@@ -874,6 +877,7 @@ public class ReplayUI {
         ExportScreenshotWindow.render();
         PreferencesWindow.render();
         ExportQueueWindow.render();
+        SaveWorkspaceWindow.render();
 
         WindowType.renderAll();
 

@@ -339,6 +339,8 @@ public class FlashbackConfigV1 {
 
     public ExportPresets exportPresets = new ExportPresets();
 
+    public Workspaces workspaces = new Workspaces();
+
     public ForceDefaultExportSettings forceDefaultExportSettings = new ForceDefaultExportSettings();
 
     private transient int saveDelay = 0;
